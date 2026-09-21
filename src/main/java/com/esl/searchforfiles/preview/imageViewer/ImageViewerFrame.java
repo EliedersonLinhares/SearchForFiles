@@ -4,6 +4,7 @@ package com.esl.searchforfiles.preview.imageViewer;
 import com.esl.searchforfiles.Video.ImageCodec;
 import com.esl.searchforfiles.actions.imageEditor.ImagePreviewPanel;
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -13,6 +14,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.Locale;
 
 /**
  * Visualizador de imagem única — sem navegação entre arquivos.
@@ -25,7 +27,7 @@ import java.io.File;
  * Uso:
  * new ImageViewerFrame(owner, new File("foto.psd"));
  */
-public class ImageViewerFrame extends JFrame {
+public class ImageViewerFrame extends JFrame implements I18N.LanguageChangeListener {
 
     // ── Constantes ─────────────────────────────────────────────────
     private static final double ZOOM_STEP = 0.15;
@@ -55,7 +57,7 @@ public class ImageViewerFrame extends JFrame {
     // Construtor
     // ══════════════════════════════════════════════════════════════
     public ImageViewerFrame(Window owner, File file) {
-        super("Visualizador — " + file.getName());
+        super(I18N.get("imageViewer.title") + file.getName());
         this.file = file;
 
         if (owner != null) owner.setEnabled(false);
@@ -83,6 +85,7 @@ public class ImageViewerFrame extends JFrame {
 
         // Carregar imagem após a janela estar visível (precisa do tamanho do painel)
         SwingUtilities.invokeLater(this::loadImage);
+        I18N.addLanguageChangeListener(this);
     }
 
     private static String humanSize(long b) {
@@ -175,11 +178,11 @@ public class ImageViewerFrame extends JFrame {
         JPanel chips = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 0));
         chips.setOpaque(false);
 
-        lblResolution = chipLabel("Resolução", "—");
-        lblFileSize = chipLabel("Tamanho", "—");
+        lblResolution = chipLabel(I18N.get("imageViewer.lblResolution"), "—");
+        lblFileSize = chipLabel(I18N.get("imageViewer.lblFileSize"), "—");
         lblDpi = chipLabel("DPI", "—");
-        lblBitDepth = chipLabel("Profundidade", "—");
-        lblFormat = chipLabel("Formato", "—");
+        lblBitDepth = chipLabel(I18N.get("imageViewer.lblBitDepth"), "—");
+        lblFormat = chipLabel(I18N.get("imageViewer.lblFormat"), "—");
 
         chips.add(lblResolution);
         chips.add(vSep());
@@ -212,7 +215,6 @@ public class ImageViewerFrame extends JFrame {
                         // Retorna o ImageIcon diretamente
                         return new ImageIcon(file.getAbsolutePath());
                     } catch (Exception e) {
-                        System.err.println("[Viewer] Erro ao processar metadados do GIF: " + e.getMessage());
                         return new ImageIcon(file.getAbsolutePath());
                     }
                 }
@@ -225,7 +227,7 @@ public class ImageViewerFrame extends JFrame {
                 try {
                     Object result = get();
                     if (result == null) {
-                        lblFilename.setText(file.getName() + " — formato não suportado");
+                        lblFilename.setText(file.getName() + I18N.get("imageViewer.lblFilename.setText.error1"));
                         return;
                     }
 
@@ -256,8 +258,7 @@ public class ImageViewerFrame extends JFrame {
                         if (meta != null) updateInfoBar();
                     }
                 } catch (Exception e) {
-                    lblFilename.setText(file.getName() + " — erro ao carregar");
-                    System.err.println("[Viewer] " + e.getMessage());
+                    lblFilename.setText(file.getName() + I18N.get("imageViewer.lblFilename.setText.error2"));
                     e.printStackTrace();
                 }
             }
@@ -309,13 +310,9 @@ public class ImageViewerFrame extends JFrame {
                 }
             }
         } catch (ExceptionInInitializerError e) {
-            // Causa raiz — é isso que precisamos ver
-            System.err.println("[Viewer] ExceptionInInitializerError: "
-                    + e.getCause());
             e.getCause().printStackTrace();
             return null;
         } catch (Exception e) {
-            System.err.println("[Viewer] Erro: " + e.getMessage());
             e.printStackTrace();
             return null;
         }
@@ -345,7 +342,7 @@ public class ImageViewerFrame extends JFrame {
                 file.length(),
                 dpi[0], dpi[1],
                 8, // GIFs são limitados a 8 bits por canal
-                "GIF ANIMADO"
+                "GIF"
         );
     }
 
@@ -412,14 +409,14 @@ public class ImageViewerFrame extends JFrame {
     // Barra de informações
     // ══════════════════════════════════════════════════════════════
     private void updateInfoBar() {
-        lblResolution.setText(chip("Resolução",
+        lblResolution.setText(chip(I18N.get("imageViewer.lblResolution"),
                 meta.width() + " × " + meta.height() + " px"));
-        lblFileSize.setText(chip("Tamanho", humanSize(meta.fileSizeBytes())));
+        lblFileSize.setText(chip(I18N.get("imageViewer.lblFileSize"), humanSize(meta.fileSizeBytes())));
         lblDpi.setText(chip("DPI",
                 meta.dpiX() + (meta.dpiX() != meta.dpiY()
                         ? " × " + meta.dpiY() : "") + " dpi"));
-        lblBitDepth.setText(chip("Profundidade", meta.bitDepth() + " bit"));
-        lblFormat.setText(chip("Formato", meta.format()));
+        lblBitDepth.setText(chip(I18N.get("imageViewer.lblBitDepth"), meta.bitDepth() + " bit"));
+        lblFormat.setText(chip(I18N.get("imageViewer.lblFormat"), meta.format()));
     }
 
 
@@ -522,5 +519,11 @@ public class ImageViewerFrame extends JFrame {
             int bitDepth,
             String format
     ) {
+    }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+        revalidate();
+        repaint();
     }
 }

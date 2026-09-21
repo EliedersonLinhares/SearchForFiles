@@ -4,6 +4,7 @@ import com.esl.searchforfiles.cache.thumbnail.ThumbnailCacheManager;
 import com.esl.searchforfiles.compressedFiles.CompressedWorker;
 import com.esl.searchforfiles.configuration.UIConfig;
 import com.esl.searchforfiles.database.DatabaseManager;
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.model.FileInfo;
 import com.esl.searchforfiles.preview.imageViewer.ImageViewerFrame;
 import com.esl.searchforfiles.service.FavoritesService;
@@ -29,18 +30,18 @@ public class FileContextMenu extends JPopupMenu {
     private final File file;
     private final FileInfo fileInfo;
     private final Component parent;
-    private final ThumbnailCacheManager cacheManager;
-    private final DatabaseManager dbManager;          // NOVO
-    private final FileItemPanel itemPanel; // NOVO
+    private final DatabaseManager dbManager;
+    private final FileItemPanel itemPanel;
     private final FolderNavigationListener folderNavListener;
-    private boolean currentIncludeSubfolders;
     private final FileExplorerSwing fileExplorerSwing;
     private final FavoritesService favoritesService;
+    private final ThumbnailCacheManager cacheManager;
+
+    private JMenuItem rarItem;
 
     public FileContextMenu(File file, FileInfo fileInfo, Component parent, DatabaseManager dbManager,
-                           FileItemPanel itemPanel, FolderNavigationListener folderNavListener
-                          , FileExplorerSwing fileExplorerSwing, FavoritesService favoritesService
-    ) {
+                           FileItemPanel itemPanel, FolderNavigationListener folderNavListener,
+                           FileExplorerSwing fileExplorerSwing, FavoritesService favoritesService) {
         this.file = file;
         this.fileInfo = fileInfo;
         this.parent = parent;
@@ -57,73 +58,64 @@ public class FileContextMenu extends JPopupMenu {
 
     private void createMenuItems() {
 
-        if(fileInfo.getExtension().contains("zip") || fileInfo.getExtension().contains("rar") ) {
-            JMenuItem rarItem = new JMenuItem("\uD83D\uDCE6\u200B Descompactar arquivo");
+        if (fileInfo.getExtension().contains("zip") || fileInfo.getExtension().contains("rar")) {
+            rarItem = new JMenuItem(I18N.get("fileContextMenu.menuItem.rarItem"));
             rarItem.addActionListener(e -> {
-
-                // 4. Dispara o Worker passando a nova pasta de destino configurada
                 CompressedWorker worker = new CompressedWorker(fileExplorerSwing, file);
                 worker.execute();
             });
             add(rarItem);
         }
 
-
-
-
         if (fileInfo.isDirectory()) {
-            // Para PASTAS: "Entrar" como ação principal
-            JMenuItem enterItem = new JMenuItem("📂 Entrar na pasta");
+            JMenuItem enterItem = new JMenuItem(I18N.get("fileContextMenu.menuItem.enterFolder"));
             enterItem.addActionListener(e -> {
                 if (folderNavListener != null)
                     folderNavListener.onNavigateTo(file.getAbsolutePath());
             });
             add(enterItem);
         } else {
-            // Para ARQUIVOS: "Abrir" como ação principal (comportamento original)
-            JMenuItem openItem = new JMenuItem("\uD83D\uDCC3\u200B Abrir");
+            JMenuItem openItem = new JMenuItem(I18N.get("fileContextMenu.menuItem.open"));
             openItem.addActionListener(e -> openFile());
             add(openItem);
         }
 
-        // "Abrir no Explorer" sempre disponível
-        JMenuItem openExplorerItem = new JMenuItem("🗂️  Abrir no Explorer");
+        JMenuItem openExplorerItem = new JMenuItem(I18N.get("fileContextMenu.menuItem.openExplorer"));
         openExplorerItem.addActionListener(e -> openFolder());
         add(openExplorerItem);
 
-
-        // Avaliação e Tags (apenas para arquivos, não faz sentido em pastas)
         if (!fileInfo.isDirectory()) {
             add(createRatingSubmenu());
-            JMenuItem tagsItem = new JMenuItem("🏷️  Gerenciar Tags...");
+            JMenuItem tagsItem = new JMenuItem(I18N.get("fileContextMenu.menuItem.manageTags"));
             tagsItem.addActionListener(e -> openTagDialog());
             add(tagsItem);
             addSeparator();
-
         }
 
         addSeparator();
 
-        add(makeItem("\uD83C\uDF9A\uFE0F\u200B Propriedades", null, e -> showProperties()));
-        add(makeItem("\u200B\uD83D\uDCCB Copiar Nome", null, e -> copyFileName()));
-        add(makeItem("\u200B\uD83D\uDCCB Copiar Caminho Completo", null, e -> copyFullPath()));
-
+        add(makeItem(I18N.get("fileContextMenu.menuItem.properties"), null, e -> showProperties()));
+        add(makeItem(I18N.get("fileContextMenu.menuItem.copyName"), null, e -> copyFileName()));
+        add(makeItem(I18N.get("fileContextMenu.menuItem.copyFullPath"), null, e -> copyFullPath()));
     }
 
-    // ── Rating submenu ──────────────────────────────────────────────
     private JMenu createRatingSubmenu() {
-        JMenu menu = new JMenu("⭐ Avaliação");
+        JMenu menu = new JMenu(I18N.get("fileContextMenu.rating.menu"));
 
-        // Marca a nota atual
         int current = fileInfo.getRating();
 
-        String[] labels = {"Sem avaliação", "★", "★★", "★★★", "★★★★", "★★★★★"};
+        String[] keys = {
+                "fileContextMenu.rating.none",
+                "fileContextMenu.rating.1", "fileContextMenu.rating.2",
+                "fileContextMenu.rating.3", "fileContextMenu.rating.4", "fileContextMenu.rating.5"
+        };
         for (int stars = 0; stars <= 5; stars++) {
             final int value = stars;
-            JMenuItem item = new JMenuItem(labels[stars]);
+            String label = I18N.get(keys[stars]);
+            JMenuItem item = new JMenuItem(label);
             if (value == current) {
                 item.setFont(item.getFont().deriveFont(Font.BOLD));
-                item.setText("✓ " + labels[stars]);
+                item.setText("✓ " + label);
             }
             item.addActionListener(e -> setRating(value));
             menu.add(item);
@@ -135,19 +127,14 @@ public class FileContextMenu extends JPopupMenu {
         try {
             dbManager.setRating(fileInfo.getPath(), stars);
             fileInfo.setRating(stars);
-
-            // NOVO: atualiza o overlay visualmente sem reload
-
             itemPanel.updateRatingOverlay(stars);
-
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(parent,
-                    "Erro ao salvar avaliação: " + ex.getMessage(),
-                    "Erro", JOptionPane.ERROR_MESSAGE);
+                    I18N.get("fileContextMenu.error.saveRating") + " " + ex.getMessage(),
+                    I18N.get("fileContextMenu.dialog.errorTitle"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    // ── Tag dialog ──────────────────────────────────────────────────
     private void openTagDialog() {
         TagManagerDialog dialog =
                 new TagManagerDialog((Frame) SwingUtilities.getWindowAncestor(parent),
@@ -155,40 +142,28 @@ public class FileContextMenu extends JPopupMenu {
         dialog.setVisible(true);
     }
 
-
     private void copyFileName() {
-        // 1. Transforma a String em um objeto transferível
         StringSelection stringSelection = new StringSelection(fileInfo.getName());
-
         transferAction(stringSelection);
     }
-    private void copyFullPath() {
-        // 1. Transforma a String em um objeto transferível
-        StringSelection stringSelection = new StringSelection(fileInfo.getPath());
 
+    private void copyFullPath() {
+        StringSelection stringSelection = new StringSelection(fileInfo.getPath());
         transferAction(stringSelection);
     }
 
     private void transferAction(StringSelection stringSelection) {
-        // 2. Pega a área de transferência do sistema
         Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
-
-        // 3. Define o conteúdo da área de transferência
         clipboard.setContents(stringSelection, null);
-
-        // Feedback visual para o usuário
-        JOptionPane.showMessageDialog(this, "Texto copiado com sucesso!");
+        JOptionPane.showMessageDialog(this, I18N.get("fileContextMenu.dialog.copiedSuccess"));
     }
 
-
-    // ── helpers ─────────────────────────────────────────────────────
     private JMenuItem makeItem(String text, Icon icon, ActionListener al) {
         JMenuItem item = new JMenuItem(text);
         if (icon != null) item.setIcon(icon);
         item.addActionListener(al);
         return item;
     }
-
 
     private boolean isImageFile(File file) {
         String name = file.getName().toLowerCase();
@@ -205,6 +180,7 @@ public class FileContextMenu extends JPopupMenu {
                 name.endsWith(".jp2") || name.endsWith(".j2k") ||
                 name.endsWith(".ico");
     }
+
     private boolean isVideoFile(File file) {
         String name = file.getName().toLowerCase();
         return name.endsWith(".mp4") || name.endsWith(".avi") ||
@@ -215,15 +191,15 @@ public class FileContextMenu extends JPopupMenu {
 
     private void openFile() {
         try {
-            if(isImageFile(file)) {
+            if (isImageFile(file)) {
                 new ImageViewerFrame(fileExplorerSwing, file);
-            }else {
+            } else {
                 Desktop.getDesktop().open(file);
             }
         } catch (IOException e) {
             JOptionPane.showMessageDialog(parent,
-                    "Erro ao abrir: " + e.getMessage(),
-                    "Erro", JOptionPane.ERROR_MESSAGE);
+                    I18N.get("fileContextMenu.error.openFile") + " " + e.getMessage(),
+                    I18N.get("fileContextMenu.dialog.errorTitle"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -232,47 +208,35 @@ public class FileContextMenu extends JPopupMenu {
             Desktop.getDesktop().open(file.getParentFile());
         } catch (IOException e) {
             JOptionPane.showMessageDialog(parent,
-                    "Erro ao abrir pasta: " + e.getMessage(),
-                    "Erro", JOptionPane.ERROR_MESSAGE);
+                    I18N.get("fileContextMenu.error.openFolder") + " " + e.getMessage(),
+                    I18N.get("fileContextMenu.dialog.errorTitle"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
     private void showProperties() {
-
         LocalDateTime ldt = Instant.ofEpochMilli(fileInfo.getLastModified())
                 .atZone(ZoneId.systemDefault())
                 .toLocalDateTime();
 
-        // Criando um formatador para a data ficar no padrão brasileiro (opcional, mas recomendado)
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
-        String message = """
-        Nome: %s
-        Caminho: %s
-        Tipo: %s
-        Extensão: %s
-        Tamanho: %.2f MB (%.2f KB)
-        Última modificação: %s
-        É diretório: %s"""
-                .formatted(
-                        fileInfo.getName(),
-                        fileInfo.getPath(),
-                        fileInfo.getFileType(),
-                        fileInfo.getExtension(),
-                        fileInfo.getSize() / (1024.0 * 1024.0),
-                        fileInfo.getSize() / 1024.0,
-                        ldt.format(formatter), // Se preferir o formato padrão do Java (ISO), use apenas 'ldt'
-                        fileInfo.isDirectory() ? "Sim" : "Não"
-                );
+        String message = I18N.get("fileContextMenu.properties.template").formatted(
+                fileInfo.getName(),
+                fileInfo.getPath(),
+                fileInfo.getFileType(),
+                fileInfo.getExtension(),
+                fileInfo.getSize() / (1024.0 * 1024.0),
+                fileInfo.getSize() / 1024.0,
+                ldt.format(formatter),
+                fileInfo.isDirectory() ? I18N.get("fileContextMenu.properties.yes") : I18N.get("fileContextMenu.properties.no")
+        );
 
         JOptionPane.showMessageDialog(parent, message,
-                "Propriedades - " + fileInfo.getName(),
+                I18N.get("fileContextMenu.properties.dialogTitle") + " - " + fileInfo.getName(),
                 JOptionPane.INFORMATION_MESSAGE);
     }
 
     public interface FolderNavigationListener {
         void onNavigateTo(String path);
     }
-
-
 }

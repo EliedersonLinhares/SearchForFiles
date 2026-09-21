@@ -3,6 +3,7 @@ package com.esl.searchforfiles.preview.videoViewer;
 
 import com.esl.searchforfiles.Video.FFmpegBridge;
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 
 import javax.swing.*;
 import java.awt.*;
@@ -11,8 +12,9 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.File;
 import java.util.List;
+import java.util.Locale;
 
-public class VideoPlayerFrame extends JFrame {
+public class VideoPlayerFrame extends JFrame implements I18N.LanguageChangeListener{
 
     final javax.swing.Timer clickTimer = new javax.swing.Timer(250, null);
     private final VideoPreviewPanel playerPanel;
@@ -38,7 +40,7 @@ public class VideoPlayerFrame extends JFrame {
 
     public VideoPlayerFrame(Window owner, File videoFile) {
         this.currentVideoFile = videoFile;
-        setTitle("Visualizador de Vídeo — " + videoFile.getName());
+        setTitle(I18N.get("videoPlayerFrame.title") + videoFile.getName());
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLayout(new BorderLayout());
         setIconImages(UIConfig.IconsConfig(this));
@@ -89,7 +91,7 @@ public class VideoPlayerFrame extends JFrame {
         audioTrackCombo.setFont(UIConfig.FONT_DEFAULT);
         subtitleTrackCombo.setFont(UIConfig.FONT_DEFAULT);
         JLabel lblAudioTrack = new JLabel("Audio:");
-        JLabel lblSubtitleTrack = new JLabel("Subtitle:");
+        JLabel lblSubtitleTrack = new JLabel(I18N.get("videoPlayerFrame.subtitleTrackCombo.addItem"));
         lblAudioTrack.setFont(UIConfig.FONT_DEFAULT);
         lblSubtitleTrack.setFont(UIConfig.FONT_DEFAULT);
 
@@ -140,8 +142,8 @@ public class VideoPlayerFrame extends JFrame {
             }
 
             double fps = 0.0;
-            String codecName = "Desconhecido";
-            String containerFormat = "Desconhecido";
+            String codecName = I18N.get("videoPlayerFrame.UnknowString");
+            String containerFormat = I18N.get("videoPlayerFrame.UnknowString");
 
             if (nativeCtx != 0L) {
                 fps = tempBridge.getFrameRate(nativeCtx);
@@ -174,10 +176,10 @@ public class VideoPlayerFrame extends JFrame {
 
             // Se for áudio puro, removemos a informação de resolução (0x0) e FPS do texto
             if (isPureAudio) {
-                lblVideoInfo.setText(String.format("ÁUDIO | Codec: %s | Formato: %s | %.1f MB",
+                lblVideoInfo.setText(String.format("ÁUDIO | Codec: %s | Format: %s | %.1f MB",
                         codecName, containerFormat, fileSizeInMB));
             } else {
-                lblVideoInfo.setText(String.format("%d×%d | %.0f FPS | Codec: %s | Formato: %s | %.1f MB",
+                lblVideoInfo.setText(String.format("%d×%d | %.0f FPS | Codec: %s | Format: %s | %.1f MB",
                         nativeW, nativeH, fps, codecName, containerFormat, fileSizeInMB));
             }
 
@@ -218,6 +220,7 @@ public class VideoPlayerFrame extends JFrame {
             }
         });
 
+        I18N.addLanguageChangeListener(this);
     }
 
     private void setupListeners() {
@@ -331,10 +334,10 @@ public class VideoPlayerFrame extends JFrame {
         if (audioTracks.size() > 0) audioTrackCombo.setSelectedIndex(0);
 
         subtitleTrackCombo.removeAllItems();
-        subtitleTrackCombo.addItem("Desativada");
+        subtitleTrackCombo.addItem(I18N.get("videoPlayerFrame.subtitleTrackCombo.addItem1"));
         List<String> subTracks = playerPanel.getSubtitleTracks();
         for (int i = 0; i < subTracks.size(); i++) {
-            subtitleTrackCombo.addItem("Legenda " + (i + 1) + " (" + subTracks.get(i) + ")");
+            subtitleTrackCombo.addItem(I18N.get("videoPlayerFrame.subtitleTrackCombo.addItem") + (i + 1) + " (" + subTracks.get(i) + ")");
         }
         subtitleTrackCombo.setEnabled(subTracks.size() > 0);
         subtitleTrackCombo.setSelectedIndex(0);
@@ -482,5 +485,11 @@ public class VideoPlayerFrame extends JFrame {
         new Thread(() -> {
             playerPanel.seek(targetPos);
         }).start();
+    }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+        revalidate();
+        repaint();
     }
 }

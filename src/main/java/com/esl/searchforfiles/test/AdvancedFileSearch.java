@@ -141,7 +141,7 @@ public class AdvancedFileSearch {
      */
     public void indexFolder(String folderPath, boolean includeSubfolders,
                             IndexService.IndexLogListener logListener,
-                            SearchController.IndexCancellationToken cancelToken) throws Exception {
+                            FileExplorerSwing.IndexCancellationToken cancelToken) throws Exception {
         indexService.indexFolder(folderPath, includeSubfolders, logListener, cancelToken);
         searchService.clearCache();
     }

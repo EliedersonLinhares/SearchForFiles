@@ -83,6 +83,8 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
     private boolean programmaticMainDividerChange = false;
     private boolean showingWelcome = true;
 
+    private int navigationCounter = 0;
+
     public FileExplorerSwing(ThemeManager themeManager) {
         super(I18N.get("fileExplorerSwing.frameTitle"));
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
@@ -573,6 +575,84 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
      */
 
 
+//    public void navigateTo(String path, boolean pushHistory) {
+//        selectedPath = path;
+//        if (pushHistory) navigationHistory.push(path);
+//
+//        searchPanel.updateNavigationState(navigationHistory);
+//        searchPanel.clearSearchTerm();
+//        subFolderPanel.loadSubfolders(selectedPath, controller);
+//        currentPage = 1;
+//
+//        bottomIndicatorPanel.showSyncIndicator(I18N.get("fileExplorerSwing.showSyncIndicator"));
+//        bottomIndicatorPanel.setWorking(true);
+//
+//        // Cria o diálogo antecipadamente para poder referenciar dentro da tarefa
+//        BlockingDialog dlg = new BlockingDialog(
+//                this,
+//                I18N.get("fileExplorerSwing.BlockingDialog.message"),
+//                path);
+//
+//        // NOVO: guarda o status descoberto durante a sincronização
+//        final boolean[] folderIndexed = {false};
+//        final boolean[] changed = {false};
+//
+//        BlockingTaskRunner.run(dlg,
+//                // ── Tarefa em background (Runnable, não Consumer) ─────
+//                () -> {
+//                    try {
+//                        CountDownLatch latch = new CountDownLatch(1);
+//
+//                        controller.syncFolderIfNeeded(path,dlg::appendLog,
+//                                new SearchController.SyncCallback() {
+//                                    @Override
+//                                    public void onSyncCompleted(SyncService.SyncResult result) {
+//                                        folderIndexed[0] = !result.isNotIndexed(); // NOVO
+//                                        changed[0] = result.hasChanges();
+//                                        if (!result.isNotIndexed()) {
+//                                            // dlg é acessado diretamente — sem parâmetro
+//                                            dlg.setSubMessage(
+//                                                    result.hasChanges()
+//                                                            ? String.format(I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.run"),
+//                                                            result.getAdded(),
+//                                                            result.getUpdated(),
+//                                                            result.getDeleted())
+//                                                            : I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.result"));
+//
+//                                            controller.startMonitoringAsync(path);
+//                                        } else {
+//                                            dlg.setSubMessage(I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.notIndexed"));
+//                                        }
+//                                        latch.countDown();
+//                                    }
+//
+//                                    @Override
+//                                    public void onSyncError(Exception e) {
+//                                        dlg.setSubMessage(I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.error"));
+//                                        latch.countDown();
+//                                    }
+//                                });
+//
+//                        latch.await();
+//                        if (changed[0]) Thread.sleep(1800);
+//
+//                    } catch (InterruptedException e) {
+//                        Thread.currentThread().interrupt();
+//                    }
+//                },
+//
+//                // ── Callback na EDT após a tarefa ─────────────────────
+//                () -> {
+//                    bottomIndicatorPanel.hideSyncIndicator(false);
+//                    searchPanel.setIndexButtonEnabled(!folderIndexed[0]); // NOVO
+//                    bottomIndicatorPanel.setWorking(false);
+//                    searchPanel.setIndexButtonEnabled(!folderIndexed[0] && !getController().isDriveRoot(selectedPath)); // NOVO: bloqueia raiz de drive também
+//                    showingWelcome = false;
+//                    performCurrentSearch();
+//                    subFolderPanel.reload();
+//                }
+//        );
+//    }
     public void navigateTo(String path, boolean pushHistory) {
         selectedPath = path;
         if (pushHistory) navigationHistory.push(path);
@@ -582,73 +662,80 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
         subFolderPanel.loadSubfolders(selectedPath, controller);
         currentPage = 1;
 
+        final int thisNavigation = ++navigationCounter;
+
         bottomIndicatorPanel.showSyncIndicator(I18N.get("fileExplorerSwing.showSyncIndicator"));
         bottomIndicatorPanel.setWorking(true);
 
-        // Cria o diálogo antecipadamente para poder referenciar dentro da tarefa
+        // Criado antes, mas NÃO exibido: só aparece se houver mudanças
         BlockingDialog dlg = new BlockingDialog(
                 this,
                 I18N.get("fileExplorerSwing.BlockingDialog.message"),
                 path);
+        java.util.concurrent.atomic.AtomicBoolean dialogShown =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
 
-        // NOVO: guarda o status descoberto durante a sincronização
-        final boolean[] folderIndexed = {false};
+        SyncService.SyncLogListener logListener = new SyncService.SyncLogListener() {
+            @Override
+            public void onLog(String message) {
+                dlg.appendLog(message);            // acumula, mesmo com o diálogo oculto
+            }
 
-        BlockingTaskRunner.run(dlg,
-                // ── Tarefa em background (Runnable, não Consumer) ─────
-                () -> {
-                    try {
-                        CountDownLatch latch = new CountDownLatch(1);
-
-                        controller.syncFolderIfNeeded(path,
-                                new SearchController.SyncCallback() {
-                                    @Override
-                                    public void onSyncCompleted(SyncService.SyncResult result) {
-                                        folderIndexed[0] = !result.isNotIndexed(); // NOVO
-                                        if (!result.isNotIndexed()) {
-                                            // dlg é acessado diretamente — sem parâmetro
-                                            dlg.setSubMessage(
-                                                    result.hasChanges()
-                                                            ? String.format(I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.run"),
-                                                            result.getAdded(),
-                                                            result.getUpdated(),
-                                                            result.getDeleted())
-                                                            : I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.result"));
-
-                                            controller.startMonitoringAsync(path);
-                                        } else {
-                                            dlg.setSubMessage(I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.notIndexed"));
-                                        }
-                                        latch.countDown();
-                                    }
-
-                                    @Override
-                                    public void onSyncError(Exception e) {
-                                        dlg.setSubMessage(I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.error"));
-                                        latch.countDown();
-                                    }
-                                });
-
-                        latch.await();
-
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
-                },
-
-                // ── Callback na EDT após a tarefa ─────────────────────
-                () -> {
-                    bottomIndicatorPanel.hideSyncIndicator(false);
-                    searchPanel.setIndexButtonEnabled(!folderIndexed[0]); // NOVO
-                    bottomIndicatorPanel.setWorking(false);
-                    searchPanel.setIndexButtonEnabled(!folderIndexed[0] && !getController().isDriveRoot(selectedPath)); // NOVO: bloqueia raiz de drive também
-                    showingWelcome = false;
-                    performCurrentSearch();
-                    subFolderPanel.reload();
+            @Override
+            public void onChangesDetected(int toAdd, int toUpdate, int toDelete) {
+                if (dialogShown.compareAndSet(false, true)) {
+                    dlg.show();                    // show() já usa invokeLater
                 }
-        );
-    }
+            }
+        };
 
+        // Encerra a navegação: fecha o diálogo (se aberto) e atualiza a tela
+        java.util.function.Consumer<Boolean> finish = folderIndexed -> {
+            dlg.hide();
+
+            // O usuário navegou de novo durante a sincronização silenciosa
+            if (thisNavigation != navigationCounter) return;
+
+            bottomIndicatorPanel.hideSyncIndicator(false);
+            bottomIndicatorPanel.setWorking(false);
+            searchPanel.setIndexButtonEnabled(
+                    !folderIndexed && !getController().isDriveRoot(selectedPath));
+            showingWelcome = false;
+            performCurrentSearch();
+            subFolderPanel.reload();
+        };
+
+        controller.syncFolderIfNeeded(path, logListener, new SearchController.SyncCallback() {
+            // Ambos os callbacks chegam na EDT (SwingWorker.done)
+
+            @Override
+            public void onSyncCompleted(SyncService.SyncResult result) {
+                boolean indexed = !result.isNotIndexed();
+
+                if (indexed && thisNavigation == navigationCounter) {
+                    controller.startMonitoringAsync(path);
+                }
+
+                if (dialogShown.get()) {
+                    dlg.setSubMessage(String.format(
+                            I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.run"),
+                            result.getAdded(), result.getUpdated(), result.getDeleted()));
+
+                    // Deixa o usuário ver o resumo final antes de fechar
+                    javax.swing.Timer t = new javax.swing.Timer(1800, e -> finish.accept(indexed));
+                    t.setRepeats(false);
+                    t.start();
+                } else {
+                    finish.accept(indexed);
+                }
+            }
+
+            @Override
+            public void onSyncError(Exception e) {
+                finish.accept(false);
+            }
+        });
+    }
 
     /**
      * Chamado quando o sistema de arquivos muda
@@ -729,108 +816,6 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
         );
     }
 
-
-//    private void onSearchWithPagination(String searchTerm, String filter,
-//                                        String sortBy, String sortOrder,
-//                                        int minRating, String tag, boolean includeSubfolders, boolean globalSearch,
-//                                        int page, int pageSize) {
-//
-//        String loadingMessage;
-//        if (searchTerm == null || searchTerm.trim().isEmpty()) {
-//            loadingMessage = "📂 Carregando todos os arquivos...";
-//        } else {
-//            loadingMessage = "🔍 Buscando: " + searchTerm + "...";
-//        }
-//
-//        resultsPanel.showMessage(loadingMessage, ResultsPanel.MessageType.LOADING);
-//        paginationPanel.setEnabled(false);
-//
-//        controller.performSearchWithPagination(
-//                searchTerm, filter, selectedPath,
-//                sortBy, sortOrder,
-//                minRating, tag,
-//                includeSubfolders,   // NOVO
-//                globalSearch,
-//                page, pageSize,
-//                new SearchController.PaginatedSearchCallback() {
-//
-//                    @Override
-//                    public void onSearchStarted() {
-//
-//                    }
-//
-//                    @Override
-//                    public void onSearchCompleted(List<FileInfo> results, PaginationInfo pagination) {
-//
-//                        // NOVO: remove a própria pasta atual dos resultados
-//                        List<FileInfo> filtered = results.stream()
-//                                .filter(f -> !f.getPath().equalsIgnoreCase(selectedPath))
-//                                .filter(f -> !f.getExtension().equalsIgnoreCase("ini"))
-//                                .filter(f -> !f.getExtension().equalsIgnoreCase("db"))
-//                                .toList();
-//                        resultsPanel.atualizarBordaCaminho(selectedPath);
-//                        if (filtered.isEmpty()) {
-//                            String emptyMessage;
-//                            if (searchTerm == null || searchTerm.trim().isEmpty()) {
-//                                emptyMessage = "📂 Nenhum arquivo corresponde aos critérios de busca";
-//                            } else {
-//                                // NOVO: menciona os filtros ativos na mensagem de vazio
-//                                StringBuilder sb = new StringBuilder("Nenhum arquivo encontrado");
-//                                sb.append(" para: ").append(searchTerm);
-//                                if (minRating > 0)
-//                                    sb.append(" | Rating ≥ ").append(minRating).append("★");
-//                                if (tag != null && !tag.isEmpty())
-//                                    sb.append(" | Tag: \"").append(tag).append("\"");
-//                                emptyMessage = sb.toString();
-//                            }
-//                            resultsPanel.showMessage(emptyMessage, ResultsPanel.MessageType.NO_RESULTS);
-//                            paginationPanel.setEnabled(false);
-//                        } else {
-//                            resultsPanel.showResults(filtered);
-//                            paginationPanel.updatePagination(pagination);
-//
-//
-//
-//                            // NOVO: garante foco no painel de resultados
-//                            // para que as teclas funcionem imediatamente
-//                            SwingUtilities.invokeLater(resultsPanel::requestFocusInWindow);
-//                        }
-//
-//                        // NOVO: inclui rating e tag no texto de status
-//                        String sortInfo = getSortDisplayName(sortBy) +
-//                                " " + (sortOrder.equals("ASC") ? "↑" : "↓");
-//
-//                        StringBuilder filters = new StringBuilder();
-//                        if (minRating > 0)
-//                            filters.append(" | ").append("★".repeat(minRating)).append("+");
-//                        if (tag != null && !tag.isEmpty())
-//                            filters.append(" | 🏷️ ").append(tag);
-//
-//                        String monitoringStatus = controller.getMonitoringStatus();
-//
-//                        String statusText;
-//                        if (searchTerm == null || searchTerm.trim().isEmpty()) {
-//                            statusText = String.format("📂 Listando: %s | Ordem: %s%s | Local: %s",
-//                                    pagination, sortInfo, filters, selectedPath);
-//                        } else {
-//                            statusText = String.format("✅ %s | Ordem: %s%s | Local: %s",
-//                                    pagination, sortInfo, filters, selectedPath);
-//                        }
-//
-//                        if (!monitoringStatus.isEmpty())
-//                            statusText += " | " + monitoringStatus + " 🔄";
-//
-//                        bottomIndicatorPanel.getStatusLabel().setText(statusText);
-//                    }
-//
-//                    @Override
-//                    public void onSearchError(Exception e) {
-//                        resultsPanel.showMessage("Erro: " + e.getMessage(),
-//                                ResultsPanel.MessageType.ERROR);
-//                        paginationPanel.setEnabled(false);
-//                    }
-//                });
-//    }
 
     private void onSearchWithPagination(String searchTerm, String filter,
                                         String sortBy, String sortOrder,
@@ -920,16 +905,6 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
      * Converte nome do campo para exibição
      * NOVO MÉTODO
      */
-//    private String getSortDisplayName(String fieldName) {
-//        return switch (fieldName) {
-//            case "name" -> "Nome";
-//            case "last_modified" -> "Data";
-//            case "size" -> "Tamanho";
-//            case "file_type" -> "Tipo";
-//            case "path" -> "Caminho";
-//            default -> fieldName;
-//        };
-//    }
     private String getSortDisplayNameKey(String fieldName) {
         return switch (fieldName) {
             case "name" -> "sortField.name";
@@ -941,66 +916,27 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
         };
     }
 
-//    private void onIndexRequest() {
-//        String message = String.format(
-//                "Deseja indexar a pasta selecionada?\n" +
-//                        "Pasta: %s\n\n" +
-//                        "===================Atenção=============================\n" +
-//                        "A velocidade da indexação vai depender da velocide do disco onde\n" +
-//                        "os arquivos estão armazenados (Nvme > SSD > HD). Mutos arquivos (< 1000)\n" +
-//                        "podem resultar em uma demora no processo\n\n" +
-//                        "Incluir subpastas?",
-//                selectedPath
-//        );
-//
-//
-//        int option = JOptionPane.showConfirmDialog(this,
-//                message,
-//                "Indexar Pasta",
-//                JOptionPane.YES_NO_CANCEL_OPTION,
-//                JOptionPane.QUESTION_MESSAGE);
-//
-//        if (option == JOptionPane.YES_OPTION) {
-//            indexFolder(true);
-//        } else if (option == JOptionPane.NO_OPTION) {
-//            indexFolder(false);
-//        }
-//    }
-private void onIndexRequest() {
-    String message = String.format(
-            I18N.get("fileExplorerSwing.indexRequest.message"),
-            selectedPath
-    );
+    private void onIndexRequest() {
+        String message = String.format(
+                I18N.get("fileExplorerSwing.indexRequest.message"),
+                selectedPath
+        );
 
-    int option = JOptionPane.showConfirmDialog(this,
-            message,
-            I18N.get("fileExplorerSwing.indexRequest.title"),
-            JOptionPane.YES_NO_CANCEL_OPTION,
-            JOptionPane.QUESTION_MESSAGE);
+        int option = JOptionPane.showConfirmDialog(this,
+                message,
+                I18N.get("fileExplorerSwing.indexRequest.title"),
+                JOptionPane.YES_NO_CANCEL_OPTION,
+                JOptionPane.QUESTION_MESSAGE);
 
-    if (option == JOptionPane.YES_OPTION) {
-        indexFolder(true);
-    } else if (option == JOptionPane.NO_OPTION) {
-        indexFolder(false);
+        if (option == JOptionPane.YES_OPTION) {
+            indexFolder(true);
+        } else if (option == JOptionPane.NO_OPTION) {
+            indexFolder(false);
+        }
     }
-}
 
-    //    private void indexFolder(boolean includeSubfolders) {
-//        controller.indexFolder(selectedPath, includeSubfolders,
-//                new SearchController.IndexCallback() {
-//                    @Override
-//                    public void onIndexCompleted() {
-//                        bottomIndicatorPanel.getStatusLabel().setText("✓ Indexação concluída: " + selectedPath);
-//                    }
-//
-//                    @Override
-//                    public void onIndexError(Exception e) {
-//                        bottomIndicatorPanel.getStatusLabel().setText("❌ Erro na indexação");
-//                    }
-//                });
-//    }
     private void indexFolder(boolean includeSubfolders) {
-        controller.indexFolder(selectedPath, includeSubfolders,
+        indexFolder(selectedPath, includeSubfolders,
                 new SearchController.IndexCallback() {
                     @Override
                     public void onIndexCompleted() {
@@ -1012,6 +948,114 @@ private void onIndexRequest() {
                         bottomIndicatorPanel.showIndexError(); // era setText direto
                     }
                 });
+    }
+
+
+    public void indexFolder(String path, boolean includeSubfolders, SearchController.IndexCallback callback) {
+        IndexCancellationToken cancelToken = new IndexCancellationToken();
+
+        JTextArea logArea = new JTextArea(18, 60);
+        logArea.setEditable(false);
+        logArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+
+        JScrollPane scrollPane = new JScrollPane(logArea);
+        scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);
+
+        JButton cancelButton = new JButton(I18N.get("fileExplorerSwing.indexFolder.cancelButton"));
+
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttonPanel.add(cancelButton);
+
+        JPanel progressPanel = new JPanel(new BorderLayout(10, 10));
+        progressPanel.add(new JLabel(I18N.get("fileExplorerSwing.indexFolder.progressPanel") + path), BorderLayout.NORTH);
+        progressPanel.add(scrollPane, BorderLayout.CENTER);
+        progressPanel.add(buttonPanel, BorderLayout.SOUTH);
+
+        JDialog progressDialog = new JDialog(this, I18N.get("fileExplorerSwing.indexFolder.progressDialog"), true);
+        progressDialog.add(progressPanel);
+        progressDialog.setSize(700, 480);
+        progressDialog.setLocationRelativeTo(this);
+
+        // Impede fechar via X sem confirmar (evita perder o progresso sem querer)
+        progressDialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
+
+        SwingWorker<Void, String> worker = new SwingWorker<>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                controller.getSearchSystem().indexFolder(path, includeSubfolders, this::publish, cancelToken);
+                return null;
+            }
+
+            @Override
+            protected void process(List<String> chunks) {
+                for (String line : chunks) {
+                    logArea.append(line + "\n");
+                }
+                logArea.setCaretPosition(logArea.getDocument().getLength());
+            }
+
+            @Override
+            protected void done() {
+                progressDialog.dispose();
+                try {
+                    get();
+                    if (cancelToken.isCancelled()) {
+                        // Cancelado pelo usuário — trata como um resultado neutro, não erro
+                        callback.onIndexCompleted();
+                        JOptionPane.showMessageDialog(FileExplorerSwing.this,
+                                I18N.get("fileExplorerSwing.indexFolder.isCancelled.showMessageDialog.text"),
+                                I18N.get("fileExplorerSwing.indexFolder.isCancelled.showMessageDialog.title"), JOptionPane.WARNING_MESSAGE);
+                    } else {
+                        callback.onIndexCompleted();
+                        JOptionPane.showMessageDialog(FileExplorerSwing.this,
+                                I18N.get("fileExplorerSwing.indexFolder.onComplete.showMessageDialog.text"),
+                                I18N.get("fileExplorerSwing.indexFolder.onComplete.showMessageDialog.title"), JOptionPane.INFORMATION_MESSAGE);
+                    }
+                    navigateTo(path, false); // NOVO: sempre re-sincroniza, cancelado ou não
+                } catch (Exception e) {
+                    callback.onIndexError(e);
+                    JOptionPane.showMessageDialog(FileExplorerSwing.this,
+                            I18N.get("fileExplorerSwing.indexFolder.onIndexError.showMessageDialog.text") + e.getMessage(),
+                            I18N.get("fileExplorerSwing.indexFolder.onIndexError.showMessageDialog.title"), JOptionPane.ERROR_MESSAGE);
+                    e.printStackTrace();
+                }
+            }
+        };
+
+        // NOVO: botão de cancelar
+        cancelButton.addActionListener(e -> {
+            int confirm = JOptionPane.showConfirmDialog(progressDialog,
+                    I18N.get("fileExplorerSwing.indexFolder.cancelButton.showConfirmDialog.text"),
+                    I18N.get("fileExplorerSwing.indexFolder.cancelButton.showConfirmDialog.title"), JOptionPane.YES_NO_OPTION);
+
+            if (confirm == JOptionPane.YES_OPTION) {
+                cancelToken.cancel();
+                cancelButton.setEnabled(false);
+                cancelButton.setText(I18N.get("fileExplorerSwing.indexFolder.cancelButton.cancelState"));
+
+                // NOVO: feedback imediato no log — já estamos na EDT aqui,
+                // então appendamos direto em vez de usar publish()
+                logArea.append(I18N.get("fileExplorerSwing.indexFolder.logArea.append"));
+                logArea.setCaretPosition(logArea.getDocument().getLength());
+            }
+        });
+
+        worker.execute();
+        progressDialog.setVisible(true);
+    }
+
+
+
+    public class IndexCancellationToken {
+        private volatile boolean cancelled = false;
+
+        public void cancel() {
+            cancelled = true;
+        }
+
+        public boolean isCancelled() {
+            return cancelled;
+        }
     }
 
     private void onFolderSelected(File folder) {
@@ -1029,20 +1073,6 @@ private void onIndexRequest() {
      * Mensagem de boas-vindas
      * MODIFICADO: Menciona busca vazia
      */
-    /// /////////
-//    private void showWelcomeMessage() {
-//        resultsPanel.showMessage(
-//                "Sistema de Busca Avançada\n" +
-//                        "Selecione uma pasta e clique em 'Indexar'\n\n" +
-//                        "💡 Recursos Ativos:\n" +
-//                        "   🔄 Sincronização automática (apenas pastas indexadas)\n" +
-//                        "   📡 Monitoramento em tempo real\n" +
-//                        "   ⚡ Auto-refresh de resultados\n" +
-//                        "   📂 Busca vazia = Lista TODOS os arquivos\n" +
-//                        "   ✅ Índice sempre atualizado",
-//                ResultsPanel.MessageType.WELCOME
-//        );
-//    }
     private void showWelcomeMessage() {
         resultsPanel.showMessage(I18N.get("fileExplorerSwing.welcome.message"),
                 ResultsPanel.MessageType.WELCOME);
@@ -1188,7 +1218,7 @@ private void onIndexRequest() {
             resultsPanel.exitVideoConverterMode();
     }
 
-//    public void createNewFolder() {
+    //    public void createNewFolder() {
 //        if (getSelectedPath() == null) {
 //            JOptionPane.showMessageDialog(this,
 //                    "Selecione uma pasta pai antes de criar uma nova pasta.",
@@ -1210,31 +1240,31 @@ private void onIndexRequest() {
 //                    JOptionPane.ERROR_MESSAGE);
 //        }
 //    }
-public void createNewFolder() {
-    if (getSelectedPath() == null) {
-        JOptionPane.showMessageDialog(this,
-                I18N.get("fileExplorerSwing.newFolder.selectParentWarning"),
-                I18N.get("fileExplorerSwing.newFolder.warningTitle"),
-                JOptionPane.WARNING_MESSAGE);
-        return;
-    }
-    String name = JOptionPane.showInputDialog(this,
-            I18N.get("fileExplorerSwing.newFolder.namePrompt"),
-            I18N.get("fileExplorerSwing.newFolder.defaultName"));
-    if (name == null || name.isBlank()) return;
+    public void createNewFolder() {
+        if (getSelectedPath() == null) {
+            JOptionPane.showMessageDialog(this,
+                    I18N.get("fileExplorerSwing.newFolder.selectParentWarning"),
+                    I18N.get("fileExplorerSwing.newFolder.warningTitle"),
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String name = JOptionPane.showInputDialog(this,
+                I18N.get("fileExplorerSwing.newFolder.namePrompt"),
+                I18N.get("fileExplorerSwing.newFolder.defaultName"));
+        if (name == null || name.isBlank()) return;
 
-    File newDir = new File(getSelectedPath(), name.trim());
-    if (newDir.mkdirs()) {
-        JOptionPane.showMessageDialog(this,
-                I18N.get("fileExplorerSwing.newFolder.created").replace("{0}", newDir.getAbsolutePath()));
-        subFolderPanel.reload();
-    } else {
-        JOptionPane.showMessageDialog(this,
-                I18N.get("fileExplorerSwing.newFolder.failed"),
-                I18N.get("fileExplorerSwing.newFolder.errorTitle"),
-                JOptionPane.ERROR_MESSAGE);
+        File newDir = new File(getSelectedPath(), name.trim());
+        if (newDir.mkdirs()) {
+            JOptionPane.showMessageDialog(this,
+                    I18N.get("fileExplorerSwing.newFolder.created").replace("{0}", newDir.getAbsolutePath()));
+            subFolderPanel.reload();
+        } else {
+            JOptionPane.showMessageDialog(this,
+                    I18N.get("fileExplorerSwing.newFolder.failed"),
+                    I18N.get("fileExplorerSwing.newFolder.errorTitle"),
+                    JOptionPane.ERROR_MESSAGE);
+        }
     }
-}
 
     public boolean isUseDefaultWindowsProgramVideo() {
         return useDefaultWindowsProgramVideo;

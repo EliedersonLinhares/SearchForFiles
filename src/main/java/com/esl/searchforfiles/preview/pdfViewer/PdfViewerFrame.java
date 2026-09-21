@@ -2,13 +2,15 @@ package com.esl.searchforfiles.preview.pdfViewer;
 
 
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 import org.apache.pdfbox.rendering.PDFRenderer;
 
 import javax.swing.*;
 import java.awt.*;
 import java.io.File;
+import java.util.Locale;
 
-public class PdfViewerFrame extends JFrame {
+public class PdfViewerFrame extends JFrame implements I18N.LanguageChangeListener{
 
     private final PdfPreviewPanel pdfPanel;
     private final PdfThumbnailPanel thumbnailPanel; // Nova propriedade
@@ -25,7 +27,7 @@ public class PdfViewerFrame extends JFrame {
     private double zoomFactor = 1.0;
 
     public PdfViewerFrame(Window owner,File pdfFile) {
-        setTitle("Visualizador de PDF — " + pdfFile.getName());
+        setTitle(I18N.get("pdfViewerFrame.title") + pdfFile.getName());
         setSize(1200, 750); // Janela um pouco mais larga para acomodar a barra lateral
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
@@ -54,22 +56,22 @@ public class PdfViewerFrame extends JFrame {
 
         JPanel leftPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
 
-        btnPrev = new JButton("◀ Voltar");
-        btnNext = new JButton("Avançar ▶");
+        btnPrev = new JButton(I18N.get("pdfViewerFrame.btnPrev"));
+        btnNext = new JButton(I18N.get("pdfViewerFrame.btnNext"));
         txtPageInput = new JTextField("1", 3); // Caixa com largura para até 3 dígitos
         txtPageInput.setHorizontalAlignment(JTextField.CENTER);
 
-        btnUnlock = new JButton("🔓 Remover Senha");
-        btnUnlock.setToolTipText("Salvar uma cópia deste PDF totalmente desbloqueada");
+        btnUnlock = new JButton(I18N.get("pdfViewerFrame.btnUnlock"));
+        btnUnlock.setToolTipText(I18N.get("pdfViewerFrame.btnUnlock.setToolTipText"));
         btnUnlock.setVisible(false);
 
-        btnRotate = new JButton("🔄 Girar");
-        btnRotate.setToolTipText("Girar página em 90°");
+        btnRotate = new JButton(I18N.get("pdfViewerFrame.btnRotate"));
+        btnRotate.setToolTipText(I18N.get("pdfViewerFrame.btnRotate.setToolTipText"));
 
         lblTotalPages = new JLabel("/ 0");
 
 
-        btnPrint = new JButton("🖨️ Imprimir");
+        btnPrint = new JButton(I18N.get("pdfViewerFrame.btnPrint"));
 
 
         leftPanel.add(btnPrev);
@@ -145,9 +147,8 @@ public class PdfViewerFrame extends JFrame {
         btnUnlock.addActionListener(e -> {
             int resposta = JOptionPane.showConfirmDialog(
                     this,
-                    "Deseja remover permanentemente a senha deste arquivo?\n" +
-                            "O arquivo original será sobrescrevido e não pedirá mais senha ao ser aberto.",
-                    "Confirmar Desbloqueio",
+                    I18N.get("pdfViewerFrame.btnUnlock.confirmation.showConfirmDialog.text"),
+                    I18N.get("pdfViewerFrame.btnUnlock.confirmation.showConfirmDialog.title"),
                     JOptionPane.YES_NO_OPTION,
                     JOptionPane.WARNING_MESSAGE
             );
@@ -159,16 +160,16 @@ public class PdfViewerFrame extends JFrame {
                 if (sucesso) {
                     JOptionPane.showMessageDialog(
                             this,
-                            "Senha removida com sucesso!\nO arquivo agora está livre para acesso.",
-                            "Sucesso",
+                            I18N.get("pdfViewerFrame.btnUnlock.success.showConfirmDialog.text"),
+                            I18N.get("pdfViewerFrame.btnUnlock.success.showConfirmDialog.title"),
                             JOptionPane.INFORMATION_MESSAGE
                     );
                     btnUnlock.setVisible(false); // Esconde o botão já que o arquivo foi limpo
                 } else {
                     JOptionPane.showMessageDialog(
                             this,
-                            "Não foi possível salvar o arquivo.\nVerifique se ele não está aberto em outro programa.",
-                            "Erro ao Salvar",
+                            I18N.get("pdfViewerFrame.btnUnlock.error.showConfirmDialog.text"),
+                            I18N.get("pdfViewerFrame.btnUnlock.error.showConfirmDialog.title"),
                             JOptionPane.ERROR_MESSAGE
                     );
                 }
@@ -213,7 +214,7 @@ public class PdfViewerFrame extends JFrame {
         btnPrint.addActionListener(e -> {
             org.apache.pdfbox.pdmodel.PDDocument openDoc = pdfPanel.getDocument();
             if (openDoc == null) {
-                JOptionPane.showMessageDialog(this, "Nenhum documento ativo para impressão.", "Aviso", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, I18N.get("pdfViewerFrame.btnPrint.showConfirmDialog.text"), I18N.get("pdfViewerFrame.btnPrint.showConfirmDialog.title"), JOptionPane.WARNING_MESSAGE);
                 return;
             }
 
@@ -233,8 +234,8 @@ public class PdfViewerFrame extends JFrame {
                     } catch (java.awt.print.PrinterException ex) {
                         SwingUtilities.invokeLater(() -> {
                             JOptionPane.showMessageDialog(this,
-                                    "Falha ao enviar documento para a impressora:\n" + ex.getMessage(),
-                                    "Erro de Impressão",
+                                    I18N.get("pdfViewerFrame.btnPrint.error.showConfirmDialog.text") + ex.getMessage(),
+                                    I18N.get("pdfViewerFrame.btnPrint.error.showConfirmDialog.title"),
                                     JOptionPane.ERROR_MESSAGE);
                         });
                     } finally {
@@ -285,6 +286,9 @@ public class PdfViewerFrame extends JFrame {
                 if (owner != null) { owner.setEnabled(true); owner.toFront(); }
             }
         });
+
+
+        I18N.addLanguageChangeListener(this);
     }
 
 
@@ -311,5 +315,11 @@ public class PdfViewerFrame extends JFrame {
 
     private void updateZoomLabel() {
         lblZoomInfo.setText(Math.round(zoomFactor * 100.0) + "%");
+    }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+        revalidate();
+        repaint();
     }
 }

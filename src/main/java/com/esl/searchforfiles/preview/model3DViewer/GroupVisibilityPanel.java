@@ -1,17 +1,20 @@
 package com.esl.searchforfiles.preview.model3DViewer;
 
+import com.esl.searchforfiles.localization.I18N;
+
 import javax.swing.*;
 import javax.swing.tree.*;
 import java.awt.*;
 import java.awt.event.MouseEvent;
 import java.util.EventObject;
+import java.util.Locale;
 
 /**
  * Painel permanente exibindo a hierarquia de grupos/partes do modelo 3D
  * carregado, com checkboxes para mostrar/esconder cada parte individualmente.
  * Fica embutido de forma fixa no layout principal via JSplitPane.
  */
-public class GroupVisibilityPanel extends JPanel {
+public class GroupVisibilityPanel extends JPanel implements I18N.LanguageChangeListener{
 
     private final Obj3DApp app;
     private final JTree tree;
@@ -20,9 +23,9 @@ public class GroupVisibilityPanel extends JPanel {
     public GroupVisibilityPanel(Obj3DApp app) {
         this.app = app;
         setLayout(new BorderLayout());
-        setBorder(BorderFactory.createTitledBorder("Grupos do Modelo"));
+        setBorder(BorderFactory.createTitledBorder(I18N.get("GroupVisibilityPanel.title")));
 
-        treeModel = new DefaultTreeModel(new DefaultMutableTreeNode("Nenhum modelo carregado"));
+        treeModel = new DefaultTreeModel(new DefaultMutableTreeNode(I18N.get("GroupVisibilityPanel.treeModel.defaultTreeModel")));
         tree = new JTree(treeModel);
         tree.setRootVisible(true);
         tree.setShowsRootHandles(true);
@@ -38,13 +41,15 @@ public class GroupVisibilityPanel extends JPanel {
 
         setMinimumSize(new Dimension(180, 120));
         setPreferredSize(new Dimension(260, 300));
+
+        I18N.addLanguageChangeListener(this);
     }
 
     private JPanel buildBottomPanel() {
         JPanel bottomPanel = new JPanel(new GridLayout(1, 3, 4, 0));
-        JButton btnShowAll = new JButton("Mostrar Tudo");
-        JButton btnHideAll = new JButton("Esconder Tudo");
-        JButton btnRefresh = new JButton("Atualizar");
+        JButton btnShowAll = new JButton(I18N.get("GroupVisibilityPanel.btnShowAll"));
+        JButton btnHideAll = new JButton(I18N.get("GroupVisibilityPanel.btnHideAll"));
+        JButton btnRefresh = new JButton(I18N.get("GroupVisibilityPanel.btnRefresh"));
 
         btnShowAll.addActionListener(e -> setAllGroups(true));
         btnHideAll.addActionListener(e -> setAllGroups(false));
@@ -162,5 +167,10 @@ public class GroupVisibilityPanel extends JPanel {
             }
             return true;
         }
+    }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
     }
 }

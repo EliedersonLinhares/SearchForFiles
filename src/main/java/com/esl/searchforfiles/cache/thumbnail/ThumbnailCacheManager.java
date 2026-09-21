@@ -42,12 +42,7 @@ public class ThumbnailCacheManager {
     private void createCacheDirectory() {
         try {
             Files.createDirectories(cacheDirectory);
-            System.out.println("Diretório de cache criado/verificado: " + cacheDirectory);
-            System.out.println("Cache dir: " + cacheDirectory.toAbsolutePath());
-            System.out.println("Existe: " + Files.exists(cacheDirectory));
-            System.out.println("Pode escrever: " + Files.isWritable(cacheDirectory));
         } catch (IOException e) {
-            System.err.println("Erro ao criar diretório de cache: " + e.getMessage());
             e.printStackTrace();
         }
     }
@@ -104,12 +99,10 @@ public class ThumbnailCacheManager {
             if (Files.exists(cachePath)) {
                 BufferedImage img = ImageIO.read(cachePath.toFile());
                 if (img != null) {
-                    System.out.println("Thumbnail carregado do cache: " + videoFile.getName());
                     return img;
                 }
             }
         } catch (IOException e) {
-            System.err.println("Erro ao carregar thumbnail do cache: " + e.getMessage());
             // Se houver erro, tenta deletar o arquivo corrompido
             try {
                 Files.deleteIfExists(cachePath);
@@ -152,7 +145,6 @@ public class ThumbnailCacheManager {
             return written;
 
         } catch (IOException e) {
-            System.err.println("[SAVE] Erro ao salvar: " + e.getMessage());
             e.printStackTrace();
             return false;
         }
@@ -189,7 +181,6 @@ public class ThumbnailCacheManager {
         try {
             return Files.deleteIfExists(cachePath);
         } catch (IOException e) {
-            System.err.println("Erro ao remover thumbnail do cache: " + e.getMessage());
             return false;
         }
     }
@@ -205,12 +196,9 @@ public class ThumbnailCacheManager {
                         try {
                             Files.delete(path);
                         } catch (IOException e) {
-                            System.err.println("Erro ao deletar: " + path);
                         }
                     });
-            System.out.println("Cache de thumbnails limpo.");
-        } catch (IOException e) {
-            System.err.println("Erro ao limpar cache: " + e.getMessage());
+        } catch (IOException e) {;
         }
     }
 
@@ -277,13 +265,10 @@ public class ThumbnailCacheManager {
                     .forEach(path -> {
                         try {
                             Files.delete(path);
-                            System.out.println("Thumbnail antigo removido: " + path.getFileName());
                         } catch (IOException e) {
-                            System.err.println("Erro ao deletar thumbnail antigo: " + path);
                         }
                     });
         } catch (IOException e) {
-            System.err.println("Erro ao limpar thumbnails antigos: " + e.getMessage());
         }
     }
 

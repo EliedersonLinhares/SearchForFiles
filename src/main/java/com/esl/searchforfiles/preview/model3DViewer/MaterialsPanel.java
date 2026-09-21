@@ -1,6 +1,7 @@
 package com.esl.searchforfiles.preview.model3DViewer;
 
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 import com.jme3.scene.Geometry;
 
 import javax.swing.*;
@@ -10,10 +11,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
-import java.util.LinkedHashMap;
+import java.util.*;
 import java.util.List;
-import java.util.Map;
-import java.util.Vector;
 
 /**
  * Painel permanente exibindo a lista de materiais (com miniatura da textura,
@@ -25,7 +24,7 @@ import java.util.Vector;
  * de textura (ColorMap, NormalMap, DiffuseMap, SpecularMap, AmbientMap)
  * que podem ser definidos manualmente a partir de um arquivo no disco.
  */
-public class MaterialsPanel extends JPanel {
+public class MaterialsPanel extends JPanel implements I18N.LanguageChangeListener {
 
     private static final int THUMB_SIZE = 44;
     private static final int MAX_NAME_CHARS = 22;
@@ -78,6 +77,8 @@ public class MaterialsPanel extends JPanel {
         if (reExpandName != null && rowsByName.containsKey(reExpandName)) {
             setExpanded(reExpandName, true);
         }
+
+        I18N.addLanguageChangeListener(this);
     }
 
     /**
@@ -104,10 +105,15 @@ public class MaterialsPanel extends JPanel {
     }
 
     private static String abbreviate(String text) {
-        if (text == null) return "Nenhuma textura";
+        if (text == null) return I18N.get("materialsPanel.String.abbreviate");
         if (text.length() <= MAX_NAME_CHARS) return text;
         int keep = (MAX_NAME_CHARS - 3) / 2;
         return text.substring(0, keep) + "..." + text.substring(text.length() - keep);
+    }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
     }
 
     /**
@@ -149,7 +155,7 @@ public class MaterialsPanel extends JPanel {
             JButton uvButton = new JButton("UV");
             uvButton.setFont(UIConfig.FONT_SMALL);
             uvButton.setMargin(new Insets(2, 8, 2, 8));
-            uvButton.setToolTipText("Ver mapa UV deste material");
+            uvButton.setToolTipText(I18N.get("materialsPanel.uvButton.setToolTipText"));
             uvButton.addActionListener(e -> showUVDialog());
 
             JPanel eastPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
@@ -164,7 +170,6 @@ public class MaterialsPanel extends JPanel {
                 @Override
                 public void mouseClicked(MouseEvent e) {
                     // Ignora o clique se foi sobre o botão UV — evita expandir/colapsar sem querer
-                  // if (SwingUtilities.isDescendingFrom((Component) e.getSource(), uvButton)) return;
                     setExpanded(info.name, !expanded);
                 }
             });
@@ -174,13 +179,13 @@ public class MaterialsPanel extends JPanel {
 
         private void showUVDialog() {
             Window owner = SwingUtilities.getWindowAncestor(this);
-            JDialog dialog = new JDialog(owner, "Mapa UV — " + info.name, Dialog.ModalityType.MODELESS);
+            JDialog dialog = new JDialog(owner, I18N.get("materialsPanel.dialog") + info.name, Dialog.ModalityType.MODELESS);
             dialog.setLayout(new BorderLayout());
 
             UVMapPanel uvPanel = new UVMapPanel();
             dialog.add(uvPanel, BorderLayout.CENTER);
 
-            JLabel statusLabel = new JLabel("Carregando...", SwingConstants.CENTER);
+            JLabel statusLabel = new JLabel(I18N.get("materialsPanel.statusLabel"), SwingConstants.CENTER);
             dialog.add(statusLabel, BorderLayout.SOUTH);
 
             dialog.setSize(560, 600);
@@ -191,8 +196,8 @@ public class MaterialsPanel extends JPanel {
                     SwingUtilities.invokeLater(() -> {
                         uvPanel.setEdges(edges);
                         statusLabel.setText(edges.isEmpty()
-                                ? "Nenhuma coordenada UV encontrada"
-                                : edges.size() / 3 + " triângulos");
+                                ? I18N.get("materialsPanel.requestUVLayout.setText1")
+                                : edges.size() / 3 + I18N.get("materialsPanel.requestUVLayout.setText2"));
                     })
             );
 
@@ -205,7 +210,6 @@ public class MaterialsPanel extends JPanel {
             JPanel details = new JPanel();
             details.setLayout(new BoxLayout(details, BoxLayout.Y_AXIS));
             details.setBorder(BorderFactory.createEmptyBorder(4, 12, 8, 8));
-           // details.setBackground(new Color(0xF5, 0xF5, 0xF5));
 
             for (String slot : new String[]{"ColorMap", "NormalMap", "DiffuseMap", "SpecularMap", "AmbientMap"}) {
                 details.add(buildSlotRow(slot));
@@ -226,16 +230,15 @@ public class MaterialsPanel extends JPanel {
             JButton searchButton = new JButton("\uD83D\uDD0D"); // ícone de lupa
             searchButton.setFont(searchButton.getFont().deriveFont(12f));
             searchButton.setMargin(new Insets(2, 6, 2, 6));
-            searchButton.setToolTipText(supported ? "Escolher textura para " + slot
-                    : "Este material não suporta " + slot);
+            searchButton.setToolTipText(supported ? I18N.get("materialsPanel.searchButton.setToolTipText1") + slot
+                    :  I18N.get("materialsPanel.searchButton.setToolTipText2") + slot);
             searchButton.setEnabled(supported);
             searchButton.addActionListener(e -> chooseTextureForSlot(slot));
 
             JButton removeButton = new JButton("\u2715"); // ícone de X
             removeButton.setFont(removeButton.getFont().deriveFont(11f));
             removeButton.setMargin(new Insets(2, 5, 2, 5));
-            removeButton.setToolTipText("Remover textura de " + slot);
-          //  removeButton.setForeground(new Color(0x99, 0x33, 0x33));
+            removeButton.setToolTipText(I18N.get("materialsPanel.removeButton.setToolTipText") + slot);
             removeButton.setVisible(supported && hasTexture); // só aparece se houver algo a remover
             removeButton.addActionListener(e -> clearTextureForSlot(slot));
 
@@ -269,16 +272,16 @@ public class MaterialsPanel extends JPanel {
                     () -> SwingUtilities.invokeLater(MaterialsPanel.this::refresh),
                     (errorMsg) -> SwingUtilities.invokeLater(() ->
                             JOptionPane.showMessageDialog(owner,
-                                    "Não foi possível remover a textura:\n" + errorMsg,
-                                    "Erro", JOptionPane.ERROR_MESSAGE))
+                                    I18N.get("materialsPanel.clearTextureForSlot.showMessageDialog.text") + errorMsg,
+                                    I18N.get("materialsPanel.clearTextureForSlot.showMessageDialog.error"), JOptionPane.ERROR_MESSAGE))
             );
         }
 
         private void chooseTextureForSlot(String slot) {
             JFileChooser chooser = new JFileChooser();
-            chooser.setDialogTitle("Selecionar textura para " + slot);
+            chooser.setDialogTitle(I18N.get("materialsPanel.chooser.setDialogTitle") + slot);
             chooser.setFileFilter(new FileNameExtensionFilter(
-                    "Imagens", "png", "jpg", "jpeg", "tga", "bmp", "dds"));
+                    I18N.get("materialsPanel.chooser.setFileFilter"), "png", "jpg", "jpeg", "tga", "bmp", "dds"));
 
             chooser.setCurrentDirectory(app.getLastLoadedObjFile());
             Window owner = SwingUtilities.getWindowAncestor(this);
@@ -289,8 +292,8 @@ public class MaterialsPanel extends JPanel {
                     () -> SwingUtilities.invokeLater(MaterialsPanel.this::refresh),
                     (errorMsg) -> SwingUtilities.invokeLater(() ->
                             JOptionPane.showMessageDialog(owner,
-                                    "Não foi possível aplicar a textura:\n" + errorMsg,
-                                    "Erro", JOptionPane.ERROR_MESSAGE))
+                                    I18N.get("materialsPanel.setMaterialTexture.showMessageDialog.text") + errorMsg,
+                                    I18N.get("materialsPanel.setMaterialTexture.showMessageDialog.error"), JOptionPane.ERROR_MESSAGE))
             );
         }
 

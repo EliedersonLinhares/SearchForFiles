@@ -2,6 +2,7 @@ package com.esl.searchforfiles.preview.model3DViewer;
 
 
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 import com.jme3.math.ColorRGBA;
 import com.jme3.system.AppSettings;
 import com.jme3.system.JmeCanvasContext;
@@ -16,23 +17,30 @@ import java.awt.Cursor;
 import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.BasicStroke;
-public class Obj3DViewerFrame extends JFrame {
+import java.util.Locale;
+
+public class Obj3DViewerFrame extends JFrame implements I18N.LanguageChangeListener {
 
     private final Obj3DApp app;
     private final Canvas jmeCanvas;
     private final ScreenshotManager screenshotManager;
 
-    // Toolbar (ferramentas de mouse, sempre visíveis)
+    // Toolbar
     private final JToggleButton btnToolOrbit;
     private final JToggleButton btnToolZoom;
     private final JToggleButton btnToolPan;
+    private JButton btnQuickReset;
 
     // Status bar
     private final JLabel lblModelInfo;
     private final JLabel lblHint;
 
+    // Menu bar (referências guardadas para poder retraduzir)
+    private JMenu menuArquivo, menuCamera, menuIluminacao, menuRenderizacao, subEstilo, subPen;
+    private JMenuItem itemLocateTextures, itemScreenshot, itemResetCamera, itemResetLight, itemBgColor;
+    private JLabel lblKeyLightRowLabel, lblFillLightRowLabel, lblCreaseAngleRowLabel, lblOutlineThicknessRowLabel;
+
     // Menu - Câmera
-    private final JComboBox<String> hiddenCameraSync = null; // não usado; mantido só p/ referência de sync
     private JRadioButtonMenuItem[] cameraViewItems;
 
     // Menu - Renderização / Estilo
@@ -54,8 +62,11 @@ public class Obj3DViewerFrame extends JFrame {
     private JLabel lblCreaseAngleValue;
     private JLabel lblOutlineThicknessValue;
 
-    private static final String[] VIEW_LABELS = {
-            "Livre", "Frontal", "Traseira", "Superior", "Inferior", "Esquerda", "Direita"
+    // ── NOVO: chaves i18n em vez de texto fixo ──────────────────────
+    private static final String[] VIEW_KEYS = {
+            "obj3DViewer.view.free", "obj3DViewer.view.front", "obj3DViewer.view.back",
+            "obj3DViewer.view.top", "obj3DViewer.view.bottom",
+            "obj3DViewer.view.left", "obj3DViewer.view.right"
     };
     private static final Obj3DApp.CameraMode[] VIEW_MODES = {
             Obj3DApp.CameraMode.FREE, Obj3DApp.CameraMode.FRONT, Obj3DApp.CameraMode.BACK,
@@ -63,16 +74,19 @@ public class Obj3DViewerFrame extends JFrame {
             Obj3DApp.CameraMode.LEFT, Obj3DApp.CameraMode.RIGHT
     };
 
-    private static final String[] STYLE_LABELS = {
-            "Cinza Sólido", "Material Original", "Caneta (Pen)", "Monocromático"
+    private static final String[] STYLE_KEYS = {
+            "obj3DViewer.style.flatGray", "obj3DViewer.style.originalMaterial",
+            "obj3DViewer.style.pen", "obj3DViewer.style.monochrome"
     };
     private static final Obj3DApp.RenderStyle[] STYLE_VALUES = {
             Obj3DApp.RenderStyle.FLAT_GRAY, Obj3DApp.RenderStyle.ORIGINAL_MATERIAL,
             Obj3DApp.RenderStyle.PEN, Obj3DApp.RenderStyle.MONOCHROME
     };
 
-    private static final String[] RESOLUTION_LABELS = {
-            "Viewport (atual)", "640×480", "800×600", "1024×768",
+    // Resolução: só o primeiro item ("Viewport (atual)") precisa de tradução
+    private static final String[] RESOLUTION_FIXED_LABELS = {
+            null, // índice 0 é especial — resolvido via I18N.get em runtime
+            "640×480", "800×600", "1024×768",
             "1280×960", "1600×1200", "2048×1536", "2560×1920", "3200×2400"
     };
     private static final int[][] RESOLUTION_VALUES = {
@@ -80,7 +94,7 @@ public class Obj3DViewerFrame extends JFrame {
             {640, 480}, {800, 600}, {1024, 768},
             {1280, 960}, {1600, 1200}, {2048, 1536}, {2560, 1920}, {3200, 2400}
     };
-    private final JComboBox<String> resolutionCombo = new JComboBox<>(RESOLUTION_LABELS);
+    private final JComboBox<String> resolutionCombo = new JComboBox<>();
 
     private boolean syncingCameraMenu = false;
     private File currentObjFile;
@@ -90,9 +104,18 @@ public class Obj3DViewerFrame extends JFrame {
     private final JSplitPane leftSplit;
     private final JSplitPane mainSplit;
 
+    // ── NOVO: estado para reconstrução de textos dinâmicos ──────────
+    private enum TitleState { LOADING, LOADED, ERROR }
+    private TitleState titleState = TitleState.LOADING;
+
+    private enum ModelInfoState { NONE, LOADING, LOADED, ERROR, RELOADING_TEXTURES, RELOAD_ERROR }
+    private ModelInfoState modelInfoState = ModelInfoState.NONE;
+    private int lastTriangleCount;
+    private double lastFileSizeMB;
+    private String lastTextureFolderName;
+
     public Obj3DViewerFrame(Window owner, File objFile) {
         this.currentObjFile = objFile;
-        setTitle("Visualizador 3D — " + objFile.getName());
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLayout(new BorderLayout());
         setIconImages(UIConfig.IconsConfig(this));
@@ -120,34 +143,30 @@ public class Obj3DViewerFrame extends JFrame {
 
         app.startCanvas();
 
-        // Canvas ocupa 100% do espaço central — é o que dá a "responsividade"
         JPanel canvasHolder = new JPanel(new BorderLayout());
         canvasHolder.add(jmeCanvas, BorderLayout.CENTER);
-      //  add(canvasHolder, BorderLayout.CENTER);
 
-        // ── Painel esquerdo: GroupVisibility (topo) + Dummy (baixo), divididos verticalmente ──
+        // ── Painel esquerdo ──
         groupVisibilityPanel = new GroupVisibilityPanel(app);
-        materialsPanel = new MaterialsPanel(app);;
+        materialsPanel = new MaterialsPanel(app);
 
         leftSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, groupVisibilityPanel, materialsPanel);
-        leftSplit.setResizeWeight(0.6); // 60% do espaço vertical para Grupos, 40% para o painel Dummy
-        leftSplit.setContinuousLayout(true); // redesenha durante o arrasto, em vez de só ao soltar — mais responsivo
-        leftSplit.setOneTouchExpandable(true); // pequenas setas para colapsar rapidamente cada metade
+        leftSplit.setResizeWeight(0.6);
+        leftSplit.setContinuousLayout(true);
+        leftSplit.setOneTouchExpandable(true);
 
-// ── Divisão principal: painel esquerdo (grupos+dummy) | canvas 3D à direita ──
-        mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,canvasHolder, leftSplit );
-        mainSplit.setResizeWeight(0.75); // ao redimensionar a janela, o espaço extra vai inteiro para o canvas 3D
+        mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, canvasHolder, leftSplit);
+        mainSplit.setResizeWeight(0.75);
         mainSplit.setContinuousLayout(true);
         mainSplit.setOneTouchExpandable(true);
-        mainSplit.setDividerLocation(750); // largura inicial do painel esquerdo, em pixels
+        mainSplit.setDividerLocation(940);
 
-        add(mainSplit, BorderLayout.CENTER); // ANTES: add(canvasHolder, BorderLayout.CENTER)
+        add(mainSplit, BorderLayout.CENTER);
 
-
-        // ── Toolbar (mouse tools) ──
-        btnToolOrbit = new JToggleButton("🧭 Orbitar", true);
-        btnToolZoom = new JToggleButton("🔍 Zoom", false);
-        btnToolPan = new JToggleButton("✋ Mover", false);
+        // ── Toolbar ──
+        btnToolOrbit = new JToggleButton(I18N.get("obj3DViewer.tool.orbit"), true);
+        btnToolZoom = new JToggleButton(I18N.get("obj3DViewer.tool.zoom"), false);
+        btnToolPan = new JToggleButton(I18N.get("obj3DViewer.tool.pan"), false);
         ButtonGroup toolGroup = new ButtonGroup();
         toolGroup.add(btnToolOrbit);
         toolGroup.add(btnToolZoom);
@@ -164,7 +183,7 @@ public class Obj3DViewerFrame extends JFrame {
         toolBar.add(btnToolZoom);
         toolBar.add(btnToolPan);
         toolBar.addSeparator();
-        JButton btnQuickReset = new JButton("Resetar Câmera");
+        btnQuickReset = new JButton(I18N.get("obj3DViewer.resetCamera"));
         btnQuickReset.setFocusable(false);
         btnQuickReset.addActionListener(e -> app.resetCamera());
         toolBar.add(btnQuickReset);
@@ -172,7 +191,6 @@ public class Obj3DViewerFrame extends JFrame {
         // ── Menu bar ──
         setJMenuBar(buildMenuBar());
 
-        // Empilha menubar + toolbar no NORTH
         JPanel northPanel = new JPanel(new BorderLayout());
         northPanel.add(toolBar, BorderLayout.NORTH);
         add(northPanel, BorderLayout.NORTH);
@@ -182,8 +200,7 @@ public class Obj3DViewerFrame extends JFrame {
         lblModelInfo.setForeground(Color.GRAY);
         lblModelInfo.setFont(UIConfig.FONT_SMALL);
 
-        lblHint = new JLabel(
-                "Ctrl + botão esquerdo: rotacionar luz  |  Botão direito: mover  |  Scroll: zoom");
+        lblHint = new JLabel(I18N.get("obj3DViewer.hint"));
         lblHint.setFont(UIConfig.FONT_SMALL);
         lblHint.setForeground(Color.GRAY);
 
@@ -195,12 +212,13 @@ public class Obj3DViewerFrame extends JFrame {
 
         setupListeners();
 
-        setMinimumSize(new Dimension(900, 500));
-        setSize(1000, 750);
+        setMinimumSize(new Dimension(1400, 750));
+        setSize(1400, 750);
         setLocationRelativeTo(null);
 
         SwingUtilities.invokeLater(() -> loadModel(currentObjFile));
 
+        rebuildTitle(); // aplica título inicial traduzido
         setVisible(true);
 
         addWindowListener(new WindowAdapter() {
@@ -213,6 +231,8 @@ public class Obj3DViewerFrame extends JFrame {
                 }
             }
         });
+
+        I18N.addLanguageChangeListener(this);
     }
 
     // ──────────────────────────────────────────────────────────
@@ -230,38 +250,38 @@ public class Obj3DViewerFrame extends JFrame {
     }
 
     private JMenu buildArquivoMenu() {
-        JMenu menu = new JMenu("Arquivo");
+        menuArquivo = new JMenu(I18N.get("obj3DViewer.menu.file"));
 
-        JMenuItem itemLocateTextures = new JMenuItem("Localizar Texturas...");
+        itemLocateTextures = new JMenuItem(I18N.get("obj3DViewer.menu.file.locateTextures"));
         itemLocateTextures.addActionListener(e -> locateTextures());
 
-        JMenuItem itemScreenshot = new JMenuItem("Capturar Tela...");
+        itemScreenshot = new JMenuItem(I18N.get("obj3DViewer.menu.file.screenshot"));
         itemScreenshot.addActionListener(e -> showScreenshotDialog());
 
-        menu.add(itemLocateTextures);
-        menu.add(itemScreenshot);
-        return menu;
+        menuArquivo.add(itemLocateTextures);
+        menuArquivo.add(itemScreenshot);
+        return menuArquivo;
     }
 
     private JMenu buildCameraMenu() {
-        JMenu menu = new JMenu("Câmera");
+        menuCamera = new JMenu(I18N.get("obj3DViewer.menu.camera"));
 
-        JMenuItem itemReset = new JMenuItem("Resetar Câmera");
-        itemReset.addActionListener(e -> app.resetCamera());
-        menu.add(itemReset);
-        menu.addSeparator();
+        itemResetCamera = new JMenuItem(I18N.get("obj3DViewer.resetCamera"));
+        itemResetCamera.addActionListener(e -> app.resetCamera());
+        menuCamera.add(itemResetCamera);
+        menuCamera.addSeparator();
 
         ButtonGroup group = new ButtonGroup();
-        cameraViewItems = new JRadioButtonMenuItem[VIEW_LABELS.length];
-        for (int i = 0; i < VIEW_LABELS.length; i++) {
+        cameraViewItems = new JRadioButtonMenuItem[VIEW_KEYS.length];
+        for (int i = 0; i < VIEW_KEYS.length; i++) {
             int index = i;
-            JRadioButtonMenuItem item = new JRadioButtonMenuItem(VIEW_LABELS[i], i == 0);
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(I18N.get(VIEW_KEYS[i]), i == 0);
             item.addActionListener(e -> {
                 if (syncingCameraMenu) return;
                 app.setCameraMode(VIEW_MODES[index]);
             });
             group.add(item);
-            menu.add(item);
+            menuCamera.add(item);
             cameraViewItems[i] = item;
         }
 
@@ -276,96 +296,106 @@ public class Obj3DViewerFrame extends JFrame {
             }
         }));
 
-        return menu;
+        return menuCamera;
     }
 
     private JMenu buildIluminacaoMenu() {
-        JMenu menu = new JMenu("Iluminação");
+        menuIluminacao = new JMenu(I18N.get("obj3DViewer.menu.lighting"));
 
-        JMenuItem itemResetLight = new JMenuItem("Resetar Luz");
+        itemResetLight = new JMenuItem(I18N.get("obj3DViewer.menu.lighting.resetLight"));
         itemResetLight.addActionListener(e -> app.resetLight());
-        menu.add(itemResetLight);
+        menuIluminacao.add(itemResetLight);
 
-        chkShowLightGizmo = new JCheckBoxMenuItem("Indicador de Luz", false);
+        chkShowLightGizmo = new JCheckBoxMenuItem(I18N.get("obj3DViewer.menu.lighting.showGizmo"), false);
         chkShowLightGizmo.addActionListener(e -> app.setLightGizmoVisible(chkShowLightGizmo.isSelected()));
-        menu.add(chkShowLightGizmo);
+        menuIluminacao.add(chkShowLightGizmo);
 
-        chkFillLight = new JCheckBoxMenuItem("Luz de Preenchimento", true);
+        chkFillLight = new JCheckBoxMenuItem(I18N.get("obj3DViewer.menu.lighting.fillLight"), true);
         chkFillLight.addActionListener(e -> app.setFillLightEnabled(chkFillLight.isSelected()));
-        menu.add(chkFillLight);
+        menuIluminacao.add(chkFillLight);
 
-        menu.addSeparator();
+        menuIluminacao.addSeparator();
 
-        // Sliders embutidos diretamente no menu
         keyLightSlider = new JSlider(0, 300, 110);
         lblKeyLightValue = new JLabel("1.10");
-        menu.add(buildSliderMenuPanel("Luz Principal:", keyLightSlider, lblKeyLightValue));
+        lblKeyLightRowLabel = new JLabel();
+        menuIluminacao.add(buildSliderMenuPanel(lblKeyLightRowLabel,
+                "obj3DViewer.menu.lighting.keyLight", keyLightSlider, lblKeyLightValue));
 
         fillLightSlider = new JSlider(0, 150, 35);
         lblFillLightValue = new JLabel("0.35");
-        menu.add(buildSliderMenuPanel("Luz de Preench.:", fillLightSlider, lblFillLightValue));
+        lblFillLightRowLabel = new JLabel();
+        menuIluminacao.add(buildSliderMenuPanel(lblFillLightRowLabel,
+                "obj3DViewer.menu.lighting.fillLightSlider", fillLightSlider, lblFillLightValue));
 
-        return menu;
+        return menuIluminacao;
     }
 
     private JMenu buildRenderizacaoMenu() {
-        JMenu menu = new JMenu("Renderização");
+        menuRenderizacao = new JMenu(I18N.get("obj3DViewer.menu.render"));
 
-        JMenu subEstilo = new JMenu("Estilo");
+        subEstilo = new JMenu(I18N.get("obj3DViewer.menu.render.style"));
         ButtonGroup styleGroup = new ButtonGroup();
-        styleItems = new JRadioButtonMenuItem[STYLE_LABELS.length];
-        for (int i = 0; i < STYLE_LABELS.length; i++) {
+        styleItems = new JRadioButtonMenuItem[STYLE_KEYS.length];
+        for (int i = 0; i < STYLE_KEYS.length; i++) {
             int idx = i;
-            JRadioButtonMenuItem item = new JRadioButtonMenuItem(STYLE_LABELS[i], i == 0);
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(I18N.get(STYLE_KEYS[i]), i == 0);
             item.addActionListener(e -> app.setRenderStyle(STYLE_VALUES[idx]));
             styleGroup.add(item);
             subEstilo.add(item);
             styleItems[i] = item;
         }
-        menu.add(subEstilo);
+        menuRenderizacao.add(subEstilo);
 
-        menu.addSeparator();
+        menuRenderizacao.addSeparator();
 
-        chkWireframe = new JCheckBoxMenuItem("Wireframe", false);
+        chkWireframe = new JCheckBoxMenuItem(I18N.get("obj3DViewer.menu.render.wireframe"), false);
         chkWireframe.addActionListener(e -> app.toggleWireframe());
-        menu.add(chkWireframe);
+        menuRenderizacao.add(chkWireframe);
 
-        chkGrid = new JCheckBoxMenuItem("Grade", true);
+        chkGrid = new JCheckBoxMenuItem(I18N.get("obj3DViewer.menu.render.grid"), true);
         chkGrid.addActionListener(e -> app.setGridVisible(chkGrid.isSelected()));
-        menu.add(chkGrid);
+        menuRenderizacao.add(chkGrid);
 
-        JMenuItem itemBgColor = new JMenuItem("Cor de Fundo...");
+        itemBgColor = new JMenuItem(I18N.get("obj3DViewer.menu.render.bgColor"));
         itemBgColor.addActionListener(e -> chooseBackgroundColor());
-        menu.add(itemBgColor);
+        menuRenderizacao.add(itemBgColor);
 
-        menu.addSeparator();
+        menuRenderizacao.addSeparator();
 
-        JMenu subPen = new JMenu("Contorno / Vinco (estilo Caneta)");
+        subPen = new JMenu(I18N.get("obj3DViewer.menu.render.pen"));
         creaseAngleSlider = new JSlider(1, 90, 19);
         lblCreaseAngleValue = new JLabel("35°");
-        subPen.add(buildSliderMenuPanel("Ângulo de Vinco:", creaseAngleSlider, lblCreaseAngleValue));
+        lblCreaseAngleRowLabel = new JLabel();
+        subPen.add(buildSliderMenuPanel(lblCreaseAngleRowLabel,
+                "obj3DViewer.menu.render.pen.creaseAngle", creaseAngleSlider, lblCreaseAngleValue));
 
         outlineThicknessSlider = new JSlider(0, 50, 2);
         lblOutlineThicknessValue = new JLabel("0.015");
-        subPen.add(buildSliderMenuPanel("Espessura Contorno:", outlineThicknessSlider, lblOutlineThicknessValue));
-        menu.add(subPen);
+        lblOutlineThicknessRowLabel = new JLabel();
+        subPen.add(buildSliderMenuPanel(lblOutlineThicknessRowLabel,
+                "obj3DViewer.menu.render.pen.outlineThickness", outlineThicknessSlider, lblOutlineThicknessValue));
+        menuRenderizacao.add(subPen);
 
-        return menu;
+        return menuRenderizacao;
     }
 
-    /** Cria um painel com label + slider + valor, para ser embutido dentro de um JMenu. */
-    private JPanel buildSliderMenuPanel(String labelText, JSlider slider, JLabel valueLabel) {
+    /**
+     * NOVO: assinatura muda para receber o JLabel a ser preenchido e a CHAVE i18n
+     * (em vez do texto já traduzido), para permitir retradução depois.
+     */
+    private JPanel buildSliderMenuPanel(JLabel labelRef, String i18nKey, JSlider slider, JLabel valueLabel) {
         JPanel row = new JPanel(new BorderLayout(8, 0));
         row.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
 
-        JLabel label = new JLabel(labelText);
-        label.setFont(UIConfig.FONT_SMALL);
+        labelRef.setText(I18N.get(i18nKey));
+        labelRef.setFont(UIConfig.FONT_SMALL);
         valueLabel.setFont(UIConfig.FONT_SMALL);
         valueLabel.setPreferredSize(new Dimension(45, 20));
 
         slider.setPreferredSize(new Dimension(160, slider.getPreferredSize().height));
 
-        row.add(label, BorderLayout.WEST);
+        row.add(labelRef, BorderLayout.WEST);
         row.add(slider, BorderLayout.CENTER);
         row.add(valueLabel, BorderLayout.EAST);
         return row;
@@ -405,7 +435,7 @@ public class Obj3DViewerFrame extends JFrame {
     }
 
     private void chooseBackgroundColor() {
-        Color chosen = JColorChooser.showDialog(this, "Escolha a cor de fundo", Color.DARK_GRAY);
+        Color chosen = JColorChooser.showDialog(this, I18N.get("obj3DViewer.dialog.chooseBgColor.title"), Color.DARK_GRAY);
         if (chosen != null) {
             ColorRGBA rgba = new ColorRGBA(
                     chosen.getRed() / 255f, chosen.getGreen() / 255f,
@@ -418,36 +448,47 @@ public class Obj3DViewerFrame extends JFrame {
         JFileChooser chooser = new JFileChooser();
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         chooser.setCurrentDirectory(currentObjFile);
-        chooser.setApproveButtonText("Selecionar");
-        chooser.setDialogTitle("Selecione a pasta que contém as texturas");
+        chooser.setApproveButtonText(I18N.get("obj3DViewer.dialog.locateTextures.approve"));
+        chooser.setDialogTitle(I18N.get("obj3DViewer.dialog.locateTextures.title"));
 
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             File folder = chooser.getSelectedFile();
-            lblModelInfo.setText("Recarregando com texturas de: " + folder.getName() + "...");
+
+            modelInfoState = ModelInfoState.RELOADING_TEXTURES;
+            lastTextureFolderName = folder.getName();
+            rebuildModelInfo();
 
             app.addTextureSearchPathAndReload(folder,
                     () -> SwingUtilities.invokeLater(() -> {
-                        lblModelInfo.setText(String.format("Triângulos: %d", app.countTriangles()));
+                        lastTriangleCount = app.countTriangles();
+                        modelInfoState = ModelInfoState.LOADED;
+                        rebuildModelInfo();
+
                         JOptionPane.showMessageDialog(this,
-                                "Modelo recarregado. Verifique se as texturas apareceram corretamente.",
-                                "Texturas", JOptionPane.INFORMATION_MESSAGE);
+                                I18N.get("obj3DViewer.dialog.texturesReloaded.message"),
+                                I18N.get("obj3DViewer.dialog.texturesReloaded.title"),
+                                JOptionPane.INFORMATION_MESSAGE);
                     }),
                     (errorMsg) -> SwingUtilities.invokeLater(() -> {
-                        lblModelInfo.setText("Erro ao recarregar");
+                        modelInfoState = ModelInfoState.RELOAD_ERROR;
+                        rebuildModelInfo();
+
                         JOptionPane.showMessageDialog(this,
-                                "Não foi possível recarregar o modelo:\n" + errorMsg,
-                                "Erro", JOptionPane.ERROR_MESSAGE);
+                                I18N.get("obj3DViewer.dialog.reloadFailed.message") + "\n" + errorMsg,
+                                I18N.get("obj3DViewer.dialog.error.title"),
+                                JOptionPane.ERROR_MESSAGE);
                     })
             );
         }
     }
 
     private void showScreenshotDialog() {
-        JCheckBox chkTransparent = new JCheckBox("Fundo transparente", false);
-        JCheckBox chkShowGridOpt = new JCheckBox("Mostrar grade", chkGrid.isSelected());
+        JCheckBox chkTransparent = new JCheckBox(I18N.get("obj3DViewer.dialog.screenshot.transparentBg"), false);
+        JCheckBox chkShowGridOpt = new JCheckBox(I18N.get("obj3DViewer.dialog.screenshot.showGrid"), chkGrid.isSelected());
 
         JPanel resolutionRow = new JPanel(new BorderLayout(8, 0));
-        resolutionRow.add(new JLabel("Resolução:"), BorderLayout.WEST);
+        resolutionRow.add(new JLabel(I18N.get("obj3DViewer.dialog.screenshot.resolution")), BorderLayout.WEST);
+        refreshResolutionCombo(); // popula/traduz os itens antes de exibir
         resolutionCombo.setSelectedIndex(0);
         resolutionRow.add(resolutionCombo, BorderLayout.CENTER);
 
@@ -459,14 +500,16 @@ public class Obj3DViewerFrame extends JFrame {
         optionsPanel.add(chkShowGridOpt);
 
         int result = JOptionPane.showConfirmDialog(this, optionsPanel,
-                "Opções de Captura", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                I18N.get("obj3DViewer.dialog.screenshot.title"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
 
         if (result != JOptionPane.OK_OPTION) return;
 
         JFileChooser saveChooser = new JFileChooser();
-        saveChooser.setDialogTitle("Salvar captura como PNG");
-        saveChooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Imagem PNG", "png"));
-        saveChooser.setSelectedFile(new File(currentObjFile.getName().replaceAll("\\.obj$", "") + "_captura.png"));
+        saveChooser.setDialogTitle(I18N.get("obj3DViewer.dialog.savePng.title"));
+        saveChooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
+                I18N.get("obj3DViewer.dialog.savePng.filterDescription"), "png"));
+        saveChooser.setSelectedFile(new File(currentObjFile.getName().replaceAll("\\.obj$", "")
+                + I18N.get("obj3DViewer.dialog.savePng.suffix") + ".png"));
 
         if (saveChooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
 
@@ -485,13 +528,24 @@ public class Obj3DViewerFrame extends JFrame {
                 captureWidth, captureHeight,
                 () -> SwingUtilities.invokeLater(() ->
                         JOptionPane.showMessageDialog(this,
-                                "Captura salva em:\n" + finalOutputFile.getAbsolutePath(),
-                                "Sucesso", JOptionPane.INFORMATION_MESSAGE)),
+                                I18N.get("obj3DViewer.dialog.screenshotSaved.message") + "\n" + finalOutputFile.getAbsolutePath(),
+                                I18N.get("obj3DViewer.dialog.success.title"), JOptionPane.INFORMATION_MESSAGE)),
                 (errorMsg) -> SwingUtilities.invokeLater(() ->
                         JOptionPane.showMessageDialog(this,
-                                "Erro ao salvar a captura:\n" + errorMsg,
-                                "Erro", JOptionPane.ERROR_MESSAGE))
+                                I18N.get("obj3DViewer.dialog.screenshotFailed.message") + "\n" + errorMsg,
+                                I18N.get("obj3DViewer.dialog.error.title"), JOptionPane.ERROR_MESSAGE))
         );
+    }
+
+    /** NOVO: (re)popula o combo de resolução com o item traduzido no índice 0. */
+    private void refreshResolutionCombo() {
+        int selectedIndex = resolutionCombo.getSelectedIndex();
+        resolutionCombo.removeAllItems();
+        resolutionCombo.addItem(I18N.get("obj3DViewer.dialog.screenshot.resolution.viewport"));
+        for (int i = 1; i < RESOLUTION_FIXED_LABELS.length; i++) {
+            resolutionCombo.addItem(RESOLUTION_FIXED_LABELS[i]);
+        }
+        if (selectedIndex >= 0) resolutionCombo.setSelectedIndex(selectedIndex);
     }
 
     private void selectTool(Obj3DApp.ToolMode mode, Cursor cursor) {
@@ -516,25 +570,115 @@ public class Obj3DViewerFrame extends JFrame {
 
     private void loadModel(File objFile) {
         currentObjFile = objFile;
-        setTitle("Visualizador 3D — " + objFile.getName() + " (carregando...)");
-        lblModelInfo.setText("Carregando...");
+        titleState = TitleState.LOADING;
+        rebuildTitle();
+
+        modelInfoState = ModelInfoState.LOADING;
+        rebuildModelInfo();
 
         app.loadObjFile(objFile,
                 () -> SwingUtilities.invokeLater(() -> {
-                    setTitle("Visualizador 3D — " + objFile.getName());
-                    double fileSizeInMB = (double) objFile.length() / (1024 * 1024);
-                    lblModelInfo.setText(String.format("Triângulos: %d | %.2f MB",
-                            app.countTriangles(), fileSizeInMB));
+                    titleState = TitleState.LOADED;
+                    rebuildTitle();
+
+                    lastTriangleCount = app.countTriangles();
+                    lastFileSizeMB = (double) objFile.length() / (1024 * 1024);
+                    modelInfoState = ModelInfoState.LOADED;
+                    rebuildModelInfo();
+
                     groupVisibilityPanel.refresh();
                     materialsPanel.refresh();
                 }),
                 (errorMsg) -> SwingUtilities.invokeLater(() -> {
-                    setTitle("Visualizador 3D — Erro ao carregar " + objFile.getName());
-                    lblModelInfo.setText("Erro ao carregar o modelo");
+                    titleState = TitleState.ERROR;
+                    rebuildTitle();
+
+                    modelInfoState = ModelInfoState.ERROR;
+                    rebuildModelInfo();
+
                     JOptionPane.showMessageDialog(this,
-                            "Não foi possível carregar o arquivo OBJ.\n\nDetalhe técnico:\n" + errorMsg,
-                            "Erro", JOptionPane.ERROR_MESSAGE);
+                            I18N.get("obj3DViewer.dialog.loadFailed.message") + "\n\n"
+                                    + I18N.get("obj3DViewer.dialog.loadFailed.detail") + "\n" + errorMsg,
+                            I18N.get("obj3DViewer.dialog.error.title"), JOptionPane.ERROR_MESSAGE);
                 })
         );
+    }
+
+    // ── NOVO: reconstrução de textos dependentes de estado ──────────
+
+    private void rebuildTitle() {
+        String fileName = currentObjFile != null ? currentObjFile.getName() : "";
+        String title = switch (titleState) {
+            case LOADING -> I18N.get("obj3DViewer.title.loading").replace("{0}", fileName);
+            case LOADED  -> I18N.get("obj3DViewer.title.loaded").replace("{0}", fileName);
+            case ERROR   -> I18N.get("obj3DViewer.title.error").replace("{0}", fileName);
+        };
+        setTitle(title);
+    }
+
+    private void rebuildModelInfo() {
+        String text = switch (modelInfoState) {
+            case NONE -> "";
+            case LOADING -> I18N.get("obj3DViewer.modelInfo.loading");
+            case LOADED -> I18N.get("obj3DViewer.modelInfo.loaded")
+                    .replace("{0}", String.valueOf(lastTriangleCount))
+                    .replace("{1}", String.format("%.2f", lastFileSizeMB));
+            case ERROR -> I18N.get("obj3DViewer.modelInfo.error");
+            case RELOADING_TEXTURES -> I18N.get("obj3DViewer.modelInfo.reloadingTextures")
+                    .replace("{0}", lastTextureFolderName != null ? lastTextureFolderName : "");
+            case RELOAD_ERROR -> I18N.get("obj3DViewer.modelInfo.reloadError");
+        };
+        lblModelInfo.setText(text);
+    }
+
+    // ── i18n ─────────────────────────────────────────────────────
+    private void updateTexts() {
+        // Toolbar
+        btnToolOrbit.setText(I18N.get("obj3DViewer.tool.orbit"));
+        btnToolZoom.setText(I18N.get("obj3DViewer.tool.zoom"));
+        btnToolPan.setText(I18N.get("obj3DViewer.tool.pan"));
+        btnQuickReset.setText(I18N.get("obj3DViewer.resetCamera"));
+
+        // Status bar
+        lblHint.setText(I18N.get("obj3DViewer.hint"));
+        rebuildModelInfo();
+        rebuildTitle();
+
+        // Menus
+        menuArquivo.setText(I18N.get("obj3DViewer.menu.file"));
+        itemLocateTextures.setText(I18N.get("obj3DViewer.menu.file.locateTextures"));
+        itemScreenshot.setText(I18N.get("obj3DViewer.menu.file.screenshot"));
+
+        menuCamera.setText(I18N.get("obj3DViewer.menu.camera"));
+        itemResetCamera.setText(I18N.get("obj3DViewer.resetCamera"));
+        for (int i = 0; i < VIEW_KEYS.length; i++) {
+            cameraViewItems[i].setText(I18N.get(VIEW_KEYS[i]));
+        }
+
+        menuIluminacao.setText(I18N.get("obj3DViewer.menu.lighting"));
+        itemResetLight.setText(I18N.get("obj3DViewer.menu.lighting.resetLight"));
+        chkShowLightGizmo.setText(I18N.get("obj3DViewer.menu.lighting.showGizmo"));
+        chkFillLight.setText(I18N.get("obj3DViewer.menu.lighting.fillLight"));
+        lblKeyLightRowLabel.setText(I18N.get("obj3DViewer.menu.lighting.keyLight"));
+        lblFillLightRowLabel.setText(I18N.get("obj3DViewer.menu.lighting.fillLightSlider"));
+
+        menuRenderizacao.setText(I18N.get("obj3DViewer.menu.render"));
+        subEstilo.setText(I18N.get("obj3DViewer.menu.render.style"));
+        for (int i = 0; i < STYLE_KEYS.length; i++) {
+            styleItems[i].setText(I18N.get(STYLE_KEYS[i]));
+        }
+        chkWireframe.setText(I18N.get("obj3DViewer.menu.render.wireframe"));
+        chkGrid.setText(I18N.get("obj3DViewer.menu.render.grid"));
+        itemBgColor.setText(I18N.get("obj3DViewer.menu.render.bgColor"));
+        subPen.setText(I18N.get("obj3DViewer.menu.render.pen"));
+        lblCreaseAngleRowLabel.setText(I18N.get("obj3DViewer.menu.render.pen.creaseAngle"));
+        lblOutlineThicknessRowLabel.setText(I18N.get("obj3DViewer.menu.render.pen.outlineThickness"));
+    }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+        updateTexts();
+        revalidate();
+        repaint();
     }
 }

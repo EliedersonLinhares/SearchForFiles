@@ -2,6 +2,7 @@ package com.esl.searchforfiles.service;
 
 import com.esl.searchforfiles.database.DatabaseManager;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -31,42 +32,6 @@ public class SyncService {
         this.virtualExecutor = Executors.newVirtualThreadPerTaskExecutor(); // NOVO
     }
 
-
-
-    /**
-     * Verifica se pasta foi indexada anteriormente
-     * NOVO MÉTODO - Validação crítica
-     *
-     * @param folderPath Caminho da pasta
-     * @return true se pasta está no índice, false caso contrário
-     */
-//    public boolean isFolderIndexed(String folderPath) {
-//        try {
-//            String sql = "SELECT COUNT(*) FROM file_index WHERE path LIKE ? LIMIT 1";
-//
-//            try (PreparedStatement pstmt = dbManager.getConnection().prepareStatement(sql)) {
-//                pstmt.setString(1, folderPath + "%");
-//
-//                try (ResultSet rs = pstmt.executeQuery()) {
-//                    if (rs.next()) {
-//                        int count = rs.getInt(1);
-//                        boolean isIndexed = count > 0;
-//
-//                        if (!isIndexed) {
-//                            System.out.println("⚠️ Pasta não indexada: " + folderPath);///////
-//                            System.out.println("   Use 'Indexar' antes de buscar nesta pasta");
-//                        }
-//
-//                        return isIndexed;
-//                    }
-//                }
-//            }
-//        } catch (SQLException e) {
-//            System.err.println("❌ Erro ao verificar pasta: " + e.getMessage());
-//        }
-//
-//        return false;
-//    }
 
     /**
      * Verifica se uma pasta está coberta pelo índice: ou ela mesma foi
@@ -115,7 +80,11 @@ public class SyncService {
      * @return Resultado da sincronização com estatísticas
      */
     public SyncResult synchronizeFolder(String folderPath) throws SQLException {
-        System.out.println("\n🔄 Iniciando sincronização: " + folderPath);
+        return synchronizeFolder(folderPath, null);
+    }
+
+    public SyncResult synchronizeFolder(String folderPath, SyncLogListener logListener) throws SQLException {
+        log(logListener, "🔄 Iniciando sincronização: " + folderPath);
 
         if (!isFolderIndexed(folderPath)) {
             SyncResult result = new SyncResult(folderPath);
@@ -123,13 +92,11 @@ public class SyncService {
             return result;
         }
 
-        // NOVO: se esta pasta não é uma raiz própria, redireciona a sincronização
-        // para a raiz que efetivamente a governa
         String governingRoot = findGoverningIndexedRoot(folderPath);
         String syncTarget = governingRoot != null ? governingRoot : folderPath;
 
         if (!syncTarget.equals(folderPath)) {
-            System.out.println("ℹ️ '" + folderPath + "' é coberta por raiz indexada '"
+            log(logListener, "ℹ️ '" + folderPath + "' é coberta por raiz indexada '"
                     + syncTarget + "' — sincronizando a raiz.");
         }
 
@@ -139,27 +106,41 @@ public class SyncService {
         SyncResult result = new SyncResult(folderPath);
 
         try {
+            log(logListener, "📂 Lendo arquivos do disco...");
             Map<String, FileSnapshot> filesInSystem = scanFileSystem(folderPath, includeSubfolders);
+
+            log(logListener, "🗄️ Lendo índice...");
             Map<String, FileSnapshot> filesInIndex = getIndexedFiles(folderPath, includeSubfolders);
 
-            result = compareAndSync(filesInSystem, filesInIndex, folderPath);
+            log(logListener, String.format("🔍 Comparando: %d no disco, %d no índice",
+                    filesInSystem.size(), filesInIndex.size()));
+
+            result = compareAndSync(filesInSystem, filesInIndex, folderPath, logListener);
 
             if (result.hasChanges()) {
                 searchService.clearCache();
+                log(logListener, "🗑️ Cache limpo");
             }
 
             result.setElapsedTime(System.currentTimeMillis() - startTime);
-            System.out.println(result);
+            log(logListener, result.toString());   // caixa "RESULTADO DA SINCRONIZAÇÃO"
 
         } catch (Exception e) {
             result.setError(e.getMessage());
+            log(logListener, "❌ Erro: " + e.getMessage());
         }
 
         return result;
     }
 
-
-
+    private void log(SyncLogListener listener, String message) {
+        System.out.println(message);
+        if (listener == null) {
+            System.out.println("   [DEBUG] logListener é NULL");  // remover depois
+        } else {
+            listener.onLog(message);
+        }
+    }
     /**
      * Encontra a raiz própria (com registro explícito em indexed_folders,
      * include_subfolders=1) que cobre a pasta informada, se houver.
@@ -244,14 +225,25 @@ public class SyncService {
     private Map<String, FileSnapshot> getIndexedFiles(String folderPath, boolean includeSubfolders) throws SQLException {
         Map<String, FileSnapshot> files = new HashMap<>();
 
-        // Se não inclui subpastas, só olha filhos diretos (parent_path = folderPath)
-        String sql = includeSubfolders
-                ? "SELECT path, last_modified, size, is_directory FROM file_index WHERE path LIKE ?"
-                : "SELECT path, last_modified, size, is_directory FROM file_index WHERE parent_path = ?";
+        String sql;
+        String param;
+
+        if (includeSubfolders) {
+            // Mesma forma de caminho usada pelo scanFileSystem (toAbsolutePath)
+            String base = Paths.get(folderPath).toAbsolutePath().toString();
+            String prefix = base.endsWith(File.separator) ? base : base + File.separator;
+
+            sql = "SELECT path, last_modified, size, is_directory FROM file_index "
+                    + "WHERE path LIKE ? ESCAPE '!'";
+            param = escapeLike(prefix) + "%";
+        } else {
+            sql = "SELECT path, last_modified, size, is_directory FROM file_index "
+                    + "WHERE parent_path = ?";
+            param = folderPath;
+        }
 
         try (PreparedStatement pstmt = dbManager.getConnection().prepareStatement(sql)) {
-            pstmt.setString(1, includeSubfolders ? folderPath + "%" : folderPath);
-
+            pstmt.setString(1, param);
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
                     String path = rs.getString("path");
@@ -261,8 +253,11 @@ public class SyncService {
                 }
             }
         }
-
         return files;
+    }
+
+    private static String escapeLike(String s) {
+        return s.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     /**
@@ -270,55 +265,72 @@ public class SyncService {
      */
     private SyncResult compareAndSync(Map<String, FileSnapshot> systemFiles,
                                       Map<String, FileSnapshot> indexFiles,
-                                      String folderPath) throws Exception {
+                                      String folderPath,
+                                      SyncLogListener logListener) throws Exception {
 
         SyncResult result = new SyncResult(folderPath);
         AtomicInteger added = new AtomicInteger(0);
         AtomicInteger updated = new AtomicInteger(0);
         AtomicInteger deleted = new AtomicInteger(0);
-        List<CompletableFuture<Void>> futures = new ArrayList<>();
+
+        // ── Fase 1: classificar (rápido, em memória) ──────────────
+        List<String> toAdd = new ArrayList<>();
+        List<String> toUpdate = new ArrayList<>();
+        List<String> toDelete = new ArrayList<>();
 
         for (Map.Entry<String, FileSnapshot> entry : systemFiles.entrySet()) {
-            String path = entry.getKey();
-            FileSnapshot systemFile = entry.getValue();
-            FileSnapshot indexedFile = indexFiles.get(path);
-
+            FileSnapshot indexedFile = indexFiles.get(entry.getKey());
             if (indexedFile == null) {
-                futures.add(CompletableFuture.runAsync(() -> {
-                    try {
-                        indexNewFile(path);
-                        added.incrementAndGet();
-                        result.addNewFile(path);
-                    } catch (Exception e) {
-                        System.err.println("⚠️ Erro ao indexar novo arquivo: " + e.getMessage());
-                    }
-                }, virtualExecutor));
-
-            } else if (systemFile.isModified(indexedFile)) {
-                futures.add(CompletableFuture.runAsync(() -> {
-                    try {
-                        reindexFile(path);
-                        updated.incrementAndGet();
-                        result.addModifiedFile(path);
-                    } catch (Exception e) {
-                        System.err.println("⚠️ Erro ao reindexar arquivo: " + e.getMessage());
-                    }
-                }, virtualExecutor));
+                toAdd.add(entry.getKey());
+            } else if (entry.getValue().isModified(indexedFile)) {
+                toUpdate.add(entry.getKey());
+            }
+        }
+        for (String indexedPath : indexFiles.keySet()) {
+            if (!systemFiles.containsKey(indexedPath)) {
+                toDelete.add(indexedPath);
             }
         }
 
-        for (String indexedPath : indexFiles.keySet()) {
-            if (!systemFiles.containsKey(indexedPath)) {
-                futures.add(CompletableFuture.runAsync(() -> {
-                    try {
-                        deleteFromIndex(indexedPath);
-                        deleted.incrementAndGet();
-                        result.addDeletedFile(indexedPath);
-                    } catch (Exception e) {
-                        System.err.println("⚠️ Erro ao remover do índice: " + e.getMessage());
-                    }
-                }, virtualExecutor));
-            }
+        if (logListener != null && !(toAdd.isEmpty() && toUpdate.isEmpty() && toDelete.isEmpty())) {
+            logListener.onChangesDetected(toAdd.size(), toUpdate.size(), toDelete.size());
+        }
+
+        // ── Fase 2: aplicar ───────────────────────────────────────
+        List<CompletableFuture<Void>> futures = new ArrayList<>();
+
+        for (String path : toAdd) {
+            futures.add(CompletableFuture.runAsync(() -> {
+                try {
+                    indexNewFile(path, logListener);
+                    added.incrementAndGet();
+                    result.addNewFile(path);
+                } catch (Exception e) {
+                    System.err.println("⚠️ Erro ao indexar novo arquivo: " + e.getMessage());
+                }
+            }, virtualExecutor));
+        }
+        for (String path : toUpdate) {
+            futures.add(CompletableFuture.runAsync(() -> {
+                try {
+                    reindexFile(path, logListener);
+                    updated.incrementAndGet();
+                    result.addModifiedFile(path);
+                } catch (Exception e) {
+                    System.err.println("⚠️ Erro ao reindexar arquivo: " + e.getMessage());
+                }
+            }, virtualExecutor));
+        }
+        for (String path : toDelete) {
+            futures.add(CompletableFuture.runAsync(() -> {
+                try {
+                    deleteFromIndex(path, logListener);
+                    deleted.incrementAndGet();
+                    result.addDeletedFile(path);
+                } catch (Exception e) {
+                    System.err.println("⚠️ Erro ao remover do índice: " + e.getMessage());
+                }
+            }, virtualExecutor));
         }
 
         CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
@@ -326,40 +338,33 @@ public class SyncService {
         result.setAdded(added.get());
         result.setUpdated(updated.get());
         result.setDeleted(deleted.get());
-
         return result;
     }
 
     /**
      * Indexa arquivo novo
      */
-    private void indexNewFile(String path) throws Exception {
+    private void indexNewFile(String path, SyncLogListener logListener) throws Exception {
         Path filePath = Paths.get(path);
         if (Files.exists(filePath)) {
             BasicFileAttributes attrs = Files.readAttributes(filePath, BasicFileAttributes.class);
             dbManager.indexFile(filePath, attrs);
-            System.out.println("  ➕ Novo: " + getFileName(path));
+            log(logListener, "  ➕ Novo: " + getFileName(path));
         }
     }
 
-    /**
-     * Re-indexa arquivo modificado
-     */
-    private void reindexFile(String path) throws Exception {
+    private void reindexFile(String path, SyncLogListener logListener) throws Exception {
         Path filePath = Paths.get(path);
         if (Files.exists(filePath)) {
             BasicFileAttributes attrs = Files.readAttributes(filePath, BasicFileAttributes.class);
             dbManager.indexFile(filePath, attrs);
-            System.out.println("  ✏️ Modificado: " + getFileName(path));
+            log(logListener, "  ✏️ Modificado: " + getFileName(path));
         }
     }
 
-    /**
-     * Remove arquivo deletado do índice
-     */
-    private void deleteFromIndex(String path) throws SQLException {
+    private void deleteFromIndex(String path, SyncLogListener logListener) throws SQLException {
         dbManager.deleteFile(path);
-        System.out.println("  ➖ Deletado: " + getFileName(path));
+        log(logListener, "  ➖ Deletado: " + getFileName(path));
     }
 
     /**
@@ -541,4 +546,14 @@ public class SyncService {
     public boolean isFolderNotIndexed() {
         return isFolderNotIndexed;
     }
+
+    @FunctionalInterface
+    public interface SyncLogListener {
+        void onLog(String message);
+
+        /** Chamado uma única vez, antes de aplicar as mudanças, e só se houver alguma. */
+        default void onChangesDetected(int toAdd, int toUpdate, int toDelete) {}
+    }
+
+
 }

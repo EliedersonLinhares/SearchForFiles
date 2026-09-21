@@ -1,9 +1,12 @@
 package com.esl.searchforfiles.compressedFiles;
 
+import com.esl.searchforfiles.localization.I18N;
+
 import javax.swing.*;
 import java.awt.*;
+import java.util.Locale;
 
-public class CompressedDialog  extends JDialog {
+public class CompressedDialog  extends JDialog implements I18N.LanguageChangeListener{
     private JProgressBar progressBar;
     private JLabel lblStatus;
 
@@ -14,7 +17,7 @@ public class CompressedDialog  extends JDialog {
         setLocationRelativeTo(owner);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE); // Impede o usuário de fechar no "X" no meio do processo
 
-        lblStatus = new JLabel("Iniciando...");
+        lblStatus = new JLabel(I18N.get("compressedDialog.lblStatus"));
         progressBar = new JProgressBar(0, 100);
         progressBar.setStringPainted(true); // Mostra a porcentagem em texto
 
@@ -29,6 +32,13 @@ public class CompressedDialog  extends JDialog {
     public void atualizar(int percent, String work) {
         progressBar.setValue(percent);
         lblStatus.setText(work);
+
+        I18N.addLanguageChangeListener(this);
     }
     public int getProgressBarValue() { return progressBar.getValue(); }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
+    }
 }

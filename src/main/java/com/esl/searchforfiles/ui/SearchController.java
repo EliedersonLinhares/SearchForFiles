@@ -101,9 +101,6 @@ public class SearchController {
         return searchSystem.getSearchService().advancedSearch(criteria);
     }
 
-
-
-
     // ========================================================================
     // SINCRONIZAÇÃO AUTOMÁTICA (NOVO)
     // ========================================================================
@@ -116,6 +113,12 @@ public class SearchController {
      * @param callback   Callback para notificar resultado
      */
     public void syncFolderIfNeeded(String folderPath, SyncCallback callback) {
+        syncFolderIfNeeded(folderPath, null, callback);   // usado por resumeAfterEdit (sem janela)
+    }
+
+    public void syncFolderIfNeeded(String folderPath,
+                                   SyncService.SyncLogListener logListener,
+                                   SyncCallback callback) {
         if (folderPath == null || folderPath.trim().isEmpty()) {
             if (callback != null)
                 callback.onSyncCompleted(new SyncService.SyncResult(folderPath));
@@ -140,24 +143,15 @@ public class SearchController {
                     result.setNotIndexed(true);
                     return result;
                 }
-
-                if (!syncService.needsSync(folderPath)) {
-                    return new SyncService.SyncResult(folderPath);
-                }
-
-                return syncService.synchronizeFolder(folderPath);
+                // COM o listener (não use a versão de 1 argumento aqui)
+                return syncService.synchronizeFolder(folderPath, logListener);
             }
+
             @Override
             protected void done() {
                 try {
                     SyncService.SyncResult result = get();
-
-                    if (callback != null)
-                        callback.onSyncCompleted(result); // ← callback SEMPRE chamado
-
-                    // Remova a condição result.hasChanges() daqui — o callback
-                    // já decide se faz refresh
-
+                    if (callback != null) callback.onSyncCompleted(result);
                 } catch (Exception e) {
                     System.err.println("❌ Erro na sincronização: " + e.getMessage());
                     if (callback != null) callback.onSyncError(e);
@@ -166,8 +160,6 @@ public class SearchController {
         };
         worker.execute();
     }
-
-
     // ========================================================================
     // AUTO-REFRESH QUANDO ARQUIVOS MUDAM
     // ========================================================================
@@ -398,65 +390,6 @@ public class SearchController {
         return monitoringService.isMonitoring();
     }
 
-    /**
-     * Busca com paginação
-     * MODIFICADO: Busca vazia mostra TODOS os arquivos da pasta
-     */
-//    public void performSearchWithPagination(
-//            String searchTerm, String filter, String path,
-//            String sortBy, String sortOrder,
-//            int minRating, String tag,
-//            boolean includeSubfolders,
-//            int page, int pageSize,
-//            PaginatedSearchCallback callback) {
-//
-//        SwingWorker<SearchService.SearchResult, Void> worker = new SwingWorker<>() {
-//            @Override
-//            protected SearchService.SearchResult doInBackground() throws Exception {
-//
-//                SearchCriteria criteria = new SearchCriteria()
-//                        .withName(searchTerm == null || searchTerm.isEmpty()
-//                                ? null : "*" + searchTerm + "*")
-//                        .inPath(path, includeSubfolders)
-//                        .sortBy(sortBy, sortOrder);
-//
-//                if (!"ALL".equals(filter))
-//                    criteria.withFileType(FileType.valueOf(filter));
-//                if (minRating > 0)
-//                    criteria.withMinRating(minRating);
-//                if (tag != null && !tag.isEmpty())
-//                    criteria.withTag(tag);
-//
-//                // ── CORREÇÃO: salva estado para o refreshCurrentSearch() ──
-//                lastCriteria = criteria;
-//                lastSelectedPath = path;
-//                lastSearchTerm = searchTerm != null ? searchTerm : "";
-//                lastFilter = filter;
-//                lastSortBy = sortBy;
-//                lastSortOrder = sortOrder;
-//                lastPage = page;
-//                lastPageSize = pageSize;
-//                lastCallback = callback;
-//                // ─────────────────────────────────────────────────────────
-//
-//                return searchSystem.getSearchService()
-//                        .advancedSearchWithPagination(criteria, page, pageSize);
-//            }
-//
-//            @Override
-//            protected void done() {
-//                try {
-//                    SearchService.SearchResult result = get();
-//                    SwingUtilities.invokeLater(() ->
-//                            callback.onSearchCompleted(
-//                                    result.getResults(), result.getPagination()));
-//                } catch (Exception e) {
-//                    SwingUtilities.invokeLater(() -> callback.onSearchError(e));
-//                }
-//            }
-//        };
-//        worker.execute();
-//    }
     public void performSearchWithPagination(
             String searchTerm, String filter, String path,
             String sortBy, String sortOrder,
@@ -514,100 +447,6 @@ public class SearchController {
             }
         };
         worker.execute();
-    }
-
-    public void indexFolder(String path, boolean includeSubfolders, IndexCallback callback) {
-        IndexCancellationToken cancelToken = new IndexCancellationToken();
-
-        JTextArea logArea = new JTextArea(18, 60);
-        logArea.setEditable(false);
-        logArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-
-        JScrollPane scrollPane = new JScrollPane(logArea);
-        scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);
-
-        JButton cancelButton = new JButton("Cancelar");
-
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttonPanel.add(cancelButton);
-
-        JPanel progressPanel = new JPanel(new BorderLayout(10, 10));
-        progressPanel.add(new JLabel("📊 Indexando: " + path), BorderLayout.NORTH);
-        progressPanel.add(scrollPane, BorderLayout.CENTER);
-        progressPanel.add(buttonPanel, BorderLayout.SOUTH);
-
-        JDialog progressDialog = new JDialog(parentFrame, "Indexação em progresso", true);
-        progressDialog.add(progressPanel);
-        progressDialog.setSize(700, 480);
-        progressDialog.setLocationRelativeTo(parentFrame);
-
-        // Impede fechar via X sem confirmar (evita perder o progresso sem querer)
-        progressDialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-
-        SwingWorker<Void, String> worker = new SwingWorker<>() {
-            @Override
-            protected Void doInBackground() throws Exception {
-                searchSystem.indexFolder(path, includeSubfolders, this::publish, cancelToken);
-                return null;
-            }
-
-            @Override
-            protected void process(List<String> chunks) {
-                for (String line : chunks) {
-                    logArea.append(line + "\n");
-                }
-                logArea.setCaretPosition(logArea.getDocument().getLength());
-            }
-
-            @Override
-            protected void done() {
-                progressDialog.dispose();
-                try {
-                    get();
-                    if (cancelToken.isCancelled()) {
-                        // Cancelado pelo usuário — trata como um resultado neutro, não erro
-                        callback.onIndexCompleted();
-                        JOptionPane.showMessageDialog(parentFrame,
-                                "Indexação cancelada pelo usuário.",
-                                "Cancelado", JOptionPane.WARNING_MESSAGE);
-                    } else {
-                        callback.onIndexCompleted();
-                        JOptionPane.showMessageDialog(parentFrame,
-                                "Indexação concluída com sucesso!",
-                                "Sucesso", JOptionPane.INFORMATION_MESSAGE);
-                       // fileExplorerSwing.navigateTo(path, false);
-                    }
-                    fileExplorerSwing.navigateTo(path, false); // NOVO: sempre re-sincroniza, cancelado ou não
-                } catch (Exception e) {
-                    callback.onIndexError(e);
-                    JOptionPane.showMessageDialog(parentFrame,
-                            "Erro na indexação: " + e.getMessage(),
-                            "Erro", JOptionPane.ERROR_MESSAGE);
-                    e.printStackTrace();
-                }
-            }
-        };
-
-        // NOVO: botão de cancelar
-        cancelButton.addActionListener(e -> {
-            int confirm = JOptionPane.showConfirmDialog(progressDialog,
-                    "Deseja realmente cancelar a indexação?\nOs arquivos já indexados serão mantidos.",
-                    "Confirmar cancelamento", JOptionPane.YES_NO_OPTION);
-
-            if (confirm == JOptionPane.YES_OPTION) {
-                cancelToken.cancel();
-                cancelButton.setEnabled(false);
-                cancelButton.setText("Cancelando...");
-
-                // NOVO: feedback imediato no log — já estamos na EDT aqui,
-                // então appendamos direto em vez de usar publish()
-                logArea.append("\n🛑 Cancelamento solicitado — aguardando finalização das threads em andamento...\n");
-                logArea.setCaretPosition(logArea.getDocument().getLength());
-            }
-        });
-
-        worker.execute();
-        progressDialog.setVisible(true);
     }
 
     public void close() throws SQLException {
@@ -675,4 +514,7 @@ public class SearchController {
         }
     }
 
+    public AdvancedFileSearch getSearchSystem() {
+        return searchSystem;
+    }
 }

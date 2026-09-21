@@ -1,6 +1,7 @@
 package com.esl.searchforfiles.preview.model3DViewer;
 
 
+import com.esl.searchforfiles.localization.I18N;
 import com.jme3.app.SimpleApplication;
 import com.jme3.asset.plugins.FileLocator;
 import com.jme3.bounding.BoundingBox;
@@ -54,7 +55,7 @@ import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.Collections;
 
-public class Obj3DApp extends SimpleApplication {
+public class Obj3DApp extends SimpleApplication implements I18N.LanguageChangeListener{
 
     private static final ColorRGBA KEY_LIGHT_BASE_COLOR = ColorRGBA.White;
     private static final ColorRGBA FILL_LIGHT_BASE_COLOR = new ColorRGBA(0.55f, 0.58f, 0.65f, 1f);
@@ -80,10 +81,7 @@ public class Obj3DApp extends SimpleApplication {
     private final Map<Geometry, java.util.List<Geometry>> penArtifacts = new HashMap<>();
     private final Map<Integer, Spatial> groupRegistry = new HashMap<>();
     private final Map<String, java.util.List<Geometry>> materialGroups = new LinkedHashMap<>();
-    // Guarda o estado original (alpha, blend mode, bucket) de cada Geometry
-    // dimida, para poder restaurar com exatidão ao desmarcar o destaque
-//    private final Map<Geometry, Float> originalAlphaByGeometry = new HashMap<>();
-//    private final Map<Geometry, BlendMode> originalBlendByGeometry = new HashMap<>();
+
     private final Map<Material, Float> originalAlphaByMaterial = new IdentityHashMap<>();
     private final Map<Material, RenderState.BlendMode> originalBlendByMaterial = new IdentityHashMap<>();
     private final Map<Geometry, Bucket> originalBucketByGeometry = new HashMap<>();
@@ -132,7 +130,7 @@ public class Obj3DApp extends SimpleApplication {
     public Obj3DApp() {
 
         super(); // sem StatsAppState/FlyCamAppState padrão problemáticos em canvas
-
+        I18N.addLanguageChangeListener(this);
     }
 
     @Override
@@ -474,7 +472,7 @@ public class Obj3DApp extends SimpleApplication {
      */
     public void addTextureSearchPathAndReload(File folder, Runnable onReloaded, Consumer<String> onError) {
         if (lastLoadedObjFile == null) {
-            if (onError != null) onError.accept("Nenhum modelo carregado no momento.");
+            if (onError != null) onError.accept(I18N.get("obj3dApp.addTextureSearchPathAndReload.error"));
             return;
         }
 
@@ -830,23 +828,6 @@ public class Obj3DApp extends SimpleApplication {
         Set<Material> processedMaterials = Collections.newSetFromMap(new IdentityHashMap<>());
         applyMaterialHighlightRecursive(spatial, processedMaterials);
     }
-
-//    private void applyMaterialHighlightRecursive(Spatial spatial, Set<Material> processedMaterials) {
-//        if (spatial instanceof Geometry geom) {
-//            Object nameData = geom.getUserData(USERDATA_ORIGINAL_MATERIAL_NAME);
-//            String geomMaterialName = (nameData instanceof String s) ? s : null;
-//
-//            boolean shouldDim = highlightedMaterialName != null
-//                    && !highlightedMaterialName.equals(geomMaterialName);
-//
-//            setGeometryDimmed(geom, shouldDim, processedMaterials);
-//        } else if (spatial instanceof Node node) {
-//            for (Spatial child : node.getChildren()) {
-//                applyMaterialHighlightRecursive(child, processedMaterials);
-//            }
-//        }
-//    }
-
     private void applyMonochromeStyle(Geometry geom) {
         Node parent = geom.getParent();
         if (parent == null) return;
@@ -1389,11 +1370,11 @@ public class Obj3DApp extends SimpleApplication {
             try {
                 Material mat = namedMaterials.get(materialName);
                 if (mat == null) {
-                    if (onError != null) onError.accept("Material não encontrado: " + materialName);
+                    if (onError != null) onError.accept(I18N.get("obj3dApp.setMaterialTexture.accept1") + materialName);
                     return;
                 }
                 if (mat.getMaterialDef().getMaterialParam(slot) == null) {
-                    if (onError != null) onError.accept("Este material não suporta o slot " + slot);
+                    if (onError != null) onError.accept(I18N.get("obj3dApp.clearMaterialTexture.error") + slot);
                     return;
                 }
 
@@ -1532,11 +1513,11 @@ public class Obj3DApp extends SimpleApplication {
             try {
                 Material mat = namedMaterials.get(materialName);
                 if (mat == null) {
-                    if (onError != null) onError.accept("Material não encontrado: " + materialName);
+                    if (onError != null) onError.accept(I18N.get("obj3dApp.clearMaterialTexture.error") + materialName);
                     return;
                 }
                 if (mat.getMaterialDef().getMaterialParam(slot) == null) {
-                    if (onError != null) onError.accept("Este material não suporta o slot " + slot);
+                    if (onError != null) onError.accept(I18N.get("obj3dApp.clearMaterialTexture.accept") + slot);
                     return;
                 }
 
@@ -1650,6 +1631,11 @@ public class Obj3DApp extends SimpleApplication {
 
     public File getLastLoadedObjFile() {
         return lastLoadedObjFile;
+    }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
     }
 
     public enum ToolMode {ORBIT, ZOOM, PAN}

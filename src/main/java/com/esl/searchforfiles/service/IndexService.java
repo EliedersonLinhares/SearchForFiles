@@ -1,6 +1,8 @@
 package com.esl.searchforfiles.service;
 
 import com.esl.searchforfiles.database.DatabaseManager;
+import com.esl.searchforfiles.localization.I18N;
+import com.esl.searchforfiles.ui.FileExplorerSwing;
 import com.esl.searchforfiles.ui.SearchController;
 
 
@@ -30,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * @author Sistema de Busca
  */
-public class IndexService {
+public class IndexService implements I18N.LanguageChangeListener {
     private final DatabaseManager dbManager;
     private final ExecutorService virtualExecutor;
     private final IndexFilterService indexFilterService;
@@ -44,6 +46,12 @@ public class IndexService {
         this.indexFilterService = indexFilterService;
         // Virtual Thread Executor - Pode criar milhares de threads sem problema!
         this.virtualExecutor = Executors.newVirtualThreadPerTaskExecutor();
+        I18N.addLanguageChangeListener(this);
+    }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
     }
 
     /**
@@ -67,151 +75,16 @@ public class IndexService {
         }
     }
 
-//
-//    public void indexDirectory(String rootPath, IndexLogListener logListener) throws IOException, SQLException {
-//        Path root = Paths.get(rootPath);
-//
-//        if (!Files.exists(root)) {
-//            throw new IllegalArgumentException("Diretório não encontrado: " + rootPath);
-//        }
-//        if (!Files.isDirectory(root)) {
-//            throw new IllegalArgumentException("O caminho não é um diretório: " + rootPath);
-//        }
-//
-//        log(logListener, "╔════════════════════════════════════════════════════════════════╗");
-//        log(logListener, "║  INDEXAÇÃO COM VIRTUAL THREADS                                 ║");
-//        log(logListener, "╚════════════════════════════════════════════════════════════════╝");
-//        log(logListener, " Diretório: " + rootPath);
-//        log(logListener, " Usando Virtual Threads (escalabilidade infinita!)");
-//
-//        long startTime = System.currentTimeMillis();
-//        AtomicInteger fileCount = new AtomicInteger(0);
-//        AtomicInteger errorCount = new AtomicInteger(0);
-//        AtomicInteger dirCount = new AtomicInteger(0);
-//
-//        List<CompletableFuture<Void>> futures = new ArrayList<>();
-//
-//        Files.walkFileTree(root, EnumSet.noneOf(FileVisitOption.class), Integer.MAX_VALUE,
-//                new SimpleFileVisitor<Path>() {
-//                    @Override
-//                    public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-//                        if (!indexFilterService.shouldIndex(file)) return FileVisitResult.CONTINUE;
-//                        if (Objects.isNull(file) || Objects.isNull(attrs)) {
-//                            errorCount.incrementAndGet();
-//                            return FileVisitResult.CONTINUE;
-//                        }
-//
-//                        CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
-//                            try {
-//                                if (isValidPath(file)) {
-//                                    dbManager.indexFile(file, attrs);
-//                                    int count = fileCount.incrementAndGet();
-//
-//                                    // NOVO: log periódico vai para o listener também
-//                                    if (count % REPORT_INTERVAL == 0) {
-//                                        long elapsed = System.currentTimeMillis() - startTime;
-//                                        double rate = count / (elapsed / 1000.0);
-//                                        log(logListener, String.format(" %,d arquivos indexados (%.0f arq/s)",
-//                                                count, rate));
-//                                    }
-//                                } else {
-//                                    errorCount.incrementAndGet();
-//                                }
-//                            } catch (SQLException _) {
-//                                errorCount.incrementAndGet();
-//                            } catch (Exception e) {
-//                                errorCount.incrementAndGet();
-//                                log(logListener, "  Erro inesperado: " + e.getMessage());
-//                            }
-//                        }, virtualExecutor);
-//
-//                        futures.add(future);
-//                        return FileVisitResult.CONTINUE;
-//                    }
-//
-//                    @Override
-//                    public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
-//                        dirCount.incrementAndGet();
-//
-//                        if (!indexFilterService.shouldIndex(dir)) {
-//                            log(logListener, "⏭ Pasta ignorada pelo filtro: " + dir);
-//                            return FileVisitResult.SKIP_SUBTREE;
-//                        }
-//                        if (Objects.isNull(dir) || Objects.isNull(attrs)) {
-//                            errorCount.incrementAndGet();
-//                            return FileVisitResult.CONTINUE;
-//                        }
-//
-//                        CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
-//                            try {
-//                                if (isValidPath(dir)) {
-//                                    dbManager.indexFile(dir, attrs);
-//                                    fileCount.incrementAndGet();
-//                                } else {
-//                                    errorCount.incrementAndGet();
-//                                }
-//                            } catch (Exception _) {
-//                                errorCount.incrementAndGet();
-//                            }
-//                        }, virtualExecutor);
-//
-//                        futures.add(future);
-//                        return FileVisitResult.CONTINUE;
-//                    }
-//
-//                    @Override
-//                    public FileVisitResult visitFileFailed(Path file, IOException exc) {
-//                        errorCount.incrementAndGet();
-//                        if (Objects.nonNull(exc) && !(exc instanceof AccessDeniedException)) {
-//                            log(logListener, "⚠️  Falha ao acessar: " +
-//                                    (Objects.nonNull(file) ? file : "caminho inválido") + " - " + exc.getMessage());
-//                        }
-//                        return FileVisitResult.CONTINUE;
-//                    }
-//                });
-//
-//        log(logListener, "\n⏳ Aguardando conclusão de " + futures.size() + " Virtual Threads...");
-//
-//        CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
-//        try {
-//            allOf.join();
-//        } catch (Exception e) {
-//            log(logListener, "❌ Erro durante indexação: " + e.getMessage());
-//        }
-//
-//        log(logListener, "\n🔧 Otimizando banco de dados...");
-//        dbManager.compactDatabase();
-//
-//        long elapsed = System.currentTimeMillis() - startTime;
-//        double rate = fileCount.get() / (elapsed / 1000.0);
-//
-//        log(logListener, "\n╔════════════════════════════════════════════════════════════════╗");
-//        log(logListener, "║  INDEXAÇÃO CONCLUÍDA (Virtual Threads)                         ║");
-//        log(logListener, "╚════════════════════════════════════════════════════════════════╝");
-//        log(logListener, String.format("✓ Arquivos indexados: %,d", fileCount.get()));
-//        log(logListener, String.format("✓ Diretórios varridos: %,d", dirCount.get()));
-//        log(logListener, String.format("✓ Tempo decorrido: %.2f segundos", elapsed / 1000.0));
-//        log(logListener, String.format("✓ Taxa média: %.0f arquivos/segundo", rate));
-//        log(logListener, String.format("  Erros encontrados: %,d", errorCount.get()));
-//    }
-
     public void indexFolder(String folderPath, boolean includeSubfolders,
                             IndexLogListener logListener,
-                            SearchController.IndexCancellationToken cancelToken) throws IOException, SQLException {
+                            FileExplorerSwing.IndexCancellationToken cancelToken) throws IOException, SQLException {
         Path folder = Paths.get(folderPath);
 
-        if (!Files.exists(folder)) {
-            throw new IllegalArgumentException("Pasta não encontrada: " + folderPath);
-        }
-        if (!Files.isDirectory(folder)) {
-            throw new IllegalArgumentException("O caminho não é uma pasta: " + folderPath);
-        }
-
         log(logListener, "╔════════════════════════════════════════════════════════════════╗");
-        log(logListener, "║  INDEXANDO PASTA (Virtual Threads)                             ║");
+        log(logListener, I18N.get("indexService.indexFolder.log.message1"));
         log(logListener, "╚════════════════════════════════════════════════════════════════╝");
-        log(logListener, " Pasta: " + folderPath);
-        log(logListener, " Incluir subpastas: " + (includeSubfolders ? "SIM" : "NÃO"));
+        log(logListener, I18N.get("indexService.indexFolder.log.message2") + folderPath);
+        log(logListener, I18N.get("indexService.indexFolder.log.message3") + (includeSubfolders ? I18N.get("indexService.indexFolder.log.message4") : I18N.get("indexService.indexFolder.log.message5")));
 
         if (includeSubfolders) {
             indexDirectory(folderPath, logListener, cancelToken);
@@ -224,23 +97,16 @@ public class IndexService {
         if (cancelToken == null || !cancelToken.isCancelled()) {
             dbManager.registerIndexedFolder(folderPath, includeSubfolders);
         } else {
-            log(logListener, "⚠️ Indexação cancelada — política não registrada, pasta permanece como não-indexada.");
+            log(logListener, I18N.get("indexService.indexFolder.log.message6"));
         }
     }
 
     public void indexDirectory(String rootPath, IndexLogListener logListener,
-                               SearchController.IndexCancellationToken cancelToken) throws IOException, SQLException {
+                               FileExplorerSwing.IndexCancellationToken cancelToken) throws IOException, SQLException {
         Path root = Paths.get(rootPath);
 
-        if (!Files.exists(root)) {
-            throw new IllegalArgumentException("Diretório não encontrado: " + rootPath);
-        }
-        if (!Files.isDirectory(root)) {
-            throw new IllegalArgumentException("O caminho não é um diretório: " + rootPath);
-        }
-
-        log(logListener, " Diretório: " + rootPath);
-        log(logListener, " Usando Virtual Threads (escalabilidade infinita!)");
+        log(logListener, I18N.get("indexService.indexFolder.log.message7") + rootPath);
+        log(logListener, I18N.get("indexService.indexFolder.log.message8"));
 
         long startTime = System.currentTimeMillis();
         AtomicInteger fileCount = new AtomicInteger(0);
@@ -277,7 +143,7 @@ public class IndexService {
                                     if (count % REPORT_INTERVAL == 0) {
                                         long elapsed = System.currentTimeMillis() - startTime;
                                         double rate = count / (elapsed / 1000.0);
-                                        log(logListener, String.format(" %,d arquivos indexados (%.0f arq/s)",
+                                        log(logListener, String.format(I18N.get("indexService.indexFolder.log.message9"),
                                                 count, rate));
                                     }
                                 } else {
@@ -287,7 +153,7 @@ public class IndexService {
                                 errorCount.incrementAndGet();
                             } catch (Exception e) {
                                 errorCount.incrementAndGet();
-                                log(logListener, "  Erro inesperado: " + e.getMessage());
+                                log(logListener, I18N.get("indexService.indexFolder.log.message10") + e.getMessage());
                             }
                         }, virtualExecutor);
 
@@ -306,7 +172,7 @@ public class IndexService {
                         dirCount.incrementAndGet();
 
                         if (!indexFilterService.shouldIndex(dir)) {
-                            log(logListener, "⏭ Pasta ignorada pelo filtro: " + dir);
+                            log(logListener, I18N.get("indexService.indexFolder.log.message11") + dir);
                             return FileVisitResult.SKIP_SUBTREE;
                         }
                         if (Objects.isNull(dir) || Objects.isNull(attrs)) {
@@ -336,40 +202,40 @@ public class IndexService {
                     public FileVisitResult visitFileFailed(Path file, IOException exc) {
                         errorCount.incrementAndGet();
                         if (Objects.nonNull(exc) && !(exc instanceof AccessDeniedException)) {
-                            log(logListener, "⚠️  Falha ao acessar: " +
-                                    (Objects.nonNull(file) ? file : "caminho inválido") + " - " + exc.getMessage());
+                            log(logListener, I18N.get("indexService.indexFolder.log.message12") +
+                                    (Objects.nonNull(file) ? file : I18N.get("indexService.indexFolder.log.message13")) + " - " + exc.getMessage());
                         }
                         return FileVisitResult.CONTINUE;
                     }
                 });
 
-        log(logListener, "\n⏳ Aguardando conclusão de " + futures.size() + " Virtual Threads...");
+        log(logListener, I18N.get("indexService.indexFolder.log.message14") + futures.size() + " Virtual Threads...");
 
         CompletableFuture<Void> allOf = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
         try {
             allOf.join();
         } catch (Exception e) {
-            log(logListener, "❌ Erro durante indexação: " + e.getMessage());
+            log(logListener, I18N.get("indexService.indexFolder.log.message15") + e.getMessage());
         }
 
         long elapsed = System.currentTimeMillis() - startTime;
         double rate = fileCount.get() / (elapsed / 1000.0);
 
         if (isCancelled(cancelToken)) {
-            log(logListener, "\n🛑 INDEXAÇÃO CANCELADA PELO USUÁRIO");
-            log(logListener, String.format("✓ Arquivos indexados até o cancelamento: %,d", fileCount.get()));
+            log(logListener, I18N.get("indexService.indexFolder.log.message16"));
+            log(logListener, String.format(I18N.get("indexService.indexFolder.log.message17"), fileCount.get()));
         } else {
-            log(logListener, "\n🔧 Otimizando banco de dados...");
+            log(logListener, I18N.get("indexService.indexFolder.log.message18"));
             dbManager.compactDatabase();
 
             log(logListener, "\n╔════════════════════════════════════════════════════════════════╗");
-            log(logListener, "║  INDEXAÇÃO CONCLUÍDA (Virtual Threads)                         ║");
+            log(logListener, I18N.get("indexService.indexFolder.log.message19"));
             log(logListener, "╚════════════════════════════════════════════════════════════════╝");
-            log(logListener, String.format("✓ Arquivos indexados: %,d", fileCount.get()));
-            log(logListener, String.format("✓ Diretórios varridos: %,d", dirCount.get()));
-            log(logListener, String.format("✓ Tempo decorrido: %.2f segundos", elapsed / 1000.0));
-            log(logListener, String.format("✓ Taxa média: %.0f arquivos/segundo", rate));
-            log(logListener, String.format("  Erros encontrados: %,d", errorCount.get()));
+            log(logListener, String.format(I18N.get("indexService.indexFolder.log.message20"), fileCount.get()));
+            log(logListener, String.format(I18N.get("indexService.indexFolder.log.message21"), dirCount.get()));
+            log(logListener, String.format(I18N.get("indexService.indexFolder.log.message22"), elapsed / 1000.0));
+            log(logListener, String.format(I18N.get("indexService.indexFolder.log.message23"), rate));
+            log(logListener, String.format(I18N.get("indexService.indexFolder.log.message24"), errorCount.get()));
         }
     }
 
@@ -377,36 +243,12 @@ public class IndexService {
      * Helper null-safe para checar o token — permite continuar aceitando
      * chamadas sem cancelamento (token == null) sem quebrar código existente.
      */
-    private boolean isCancelled(SearchController.IndexCancellationToken token) {
+    private boolean isCancelled(FileExplorerSwing.IndexCancellationToken token) {
         return token != null && token.isCancelled();
     }
 
-
-
-//    public void indexFolder(String folderPath, boolean includeSubfolders,
-//                            IndexLogListener logListener) throws IOException, SQLException {
-//        Path folder = Paths.get(folderPath);
-//
-//        if (!Files.exists(folder)) {
-//            throw new IllegalArgumentException("Pasta não encontrada: " + folderPath);
-//        }
-//        if (!Files.isDirectory(folder)) {
-//            throw new IllegalArgumentException("O caminho não é uma pasta: " + folderPath);
-//        }
-//
-//        log(logListener, "📊 Indexando: " + folderPath + " (subpastas: " + includeSubfolders + ")");
-//
-//        if (includeSubfolders) {
-//            indexDirectory(folderPath, logListener);
-//        } else {
-//            indexFolderNonRecursive(folder, logListener);
-//        }
-//
-//        dbManager.registerIndexedFolder(folderPath, includeSubfolders);
-//    }
-
     private void indexFolderNonRecursive(Path folder, IndexLogListener logListener,
-                                         SearchController.IndexCancellationToken cancelToken) throws IOException {
+                                         FileExplorerSwing.IndexCancellationToken cancelToken) throws IOException {
         long startTime = System.currentTimeMillis();
         AtomicInteger fileCount = new AtomicInteger(0);
         AtomicInteger errorCount = new AtomicInteger(0);
@@ -434,11 +276,11 @@ public class IndexService {
 
         long elapsed = System.currentTimeMillis() - startTime;
         if (isCancelled(cancelToken)) {
-            log(logListener, "🛑 Indexação cancelada — " + fileCount.get() + " arquivos indexados até então");
+            log(logListener, I18N.get("indexService.indexFolder.log.message25") + fileCount.get() + I18N.get("indexService.indexFolder.log.message26"));
         } else {
-            log(logListener, String.format("✓ Arquivos indexados: %,d", fileCount.get()));
-            log(logListener, String.format("✓ Tempo decorrido: %.2f segundos", elapsed / 1000.0));
-            log(logListener, String.format("⚠️  Erros encontrados: %,d", errorCount.get()));
+            log(logListener, String.format(I18N.get("indexService.indexFolder.log.message27"), fileCount.get()));
+            log(logListener, String.format(I18N.get("indexService.indexFolder.log.message28"), elapsed / 1000.0));
+            log(logListener, String.format(I18N.get("indexService.indexFolder.log.message29"), errorCount.get()));
         }
     }
 
@@ -476,78 +318,6 @@ public class IndexService {
             return false;
         }
     }
-    /**
-     * Indexa pasta com Virtual Threads
-     */
-//    public void indexFolder(String folderPath, boolean includeSubfolders,IndexLogListener logListener) throws IOException, SQLException {
-//        Path folder = Paths.get(folderPath);
-//
-//        if (!Files.exists(folder)) {
-//            throw new IllegalArgumentException("Pasta não encontrada: " + folderPath);
-//        }
-//
-//        if (!Files.isDirectory(folder)) {
-//            throw new IllegalArgumentException("O caminho não é uma pasta: " + folderPath);
-//        }
-//
-//        System.out.println("╔════════════════════════════════════════════════════════════════╗");
-//        System.out.println("║  INDEXANDO PASTA (Virtual Threads)                             ║");
-//        System.out.println("╚════════════════════════════════════════════════════════════════╝");
-//        System.out.println(" Pasta: " + folderPath);
-//        System.out.println(" Incluir subpastas: " + (includeSubfolders ? "SIM" : "NÃO"));
-//        System.out.println("");
-//
-//        if (includeSubfolders) {
-//            indexDirectory(folderPath,logListener);
-//        } else {
-//            indexFolderNonRecursive(folder,logListener);
-//        }
-//
-//        // NOVO: registra a política usada nesta indexação
-//        dbManager.registerIndexedFolder(folderPath, includeSubfolders);
-//    }
-
-    /**
-     * Indexa apenas nível atual usando Virtual Threads
-     */
-//    private void indexFolderNonRecursive(Path folder) throws IOException {
-//        long startTime = System.currentTimeMillis();
-//        AtomicInteger fileCount = new AtomicInteger(0);
-//        AtomicInteger errorCount = new AtomicInteger(0);
-//
-//        List<CompletableFuture<Void>> futures = new ArrayList<>();
-//
-//        try (DirectoryStream<Path> stream = Files.newDirectoryStream(folder)) {
-//            for (Path entry : stream) {
-//                // Cada arquivo em uma Virtual Thread
-//                CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
-//                    try {
-//                        BasicFileAttributes attrs = Files.readAttributes(entry, BasicFileAttributes.class);
-//                        dbManager.indexFile(entry, attrs);
-//                        fileCount.incrementAndGet();
-//                    } catch (SQLException | IOException _) {
-//                        errorCount.incrementAndGet();
-//                    }
-//                }, virtualExecutor);
-//
-//                futures.add(future);
-//            }
-//        }
-//
-//        // Aguarda todas as Virtual Threads
-//        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-//
-//        long elapsed = System.currentTimeMillis() - startTime;
-//
-//        System.out.println("\n╔════════════════════════════════════════════════════════════════╗");
-//        System.out.println("║  INDEXAÇÃO CONCLUÍDA                                           ║");
-//        System.out.println("╚════════════════════════════════════════════════════════════════╝");
-//        System.out.printf("✓ Arquivos indexados: %,d\n", fileCount.get());
-//        System.out.printf("✓ Virtual Threads: %,d\n", futures.size());
-//        System.out.printf("✓ Tempo decorrido: %.2f segundos\n", elapsed / 1000.0);
-//        System.out.printf("⚠️  Erros encontrados: %,d\n", errorCount.get());
-//        System.out.println("");
-//    }
     /**
      * Shutdown - Virtual Threads são automaticamente gerenciadas
      */
