@@ -2,6 +2,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImagePaintBrush;
 
 
 import com.esl.searchforfiles.actions.imageEditor.ImageEditAction;
+import com.esl.searchforfiles.localization.I18N;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -23,7 +24,7 @@ public class ImagePaintBrushAction extends ImageEditAction {
     private float[][] maskR, maskG, maskB, maskA;   // 0.0–1.0
 
     public ImagePaintBrushAction() {
-        super("Paint Brush");
+        super(I18N.get("imagePaintBrushAction.title"));
         syncParams();
     }
 

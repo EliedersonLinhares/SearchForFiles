@@ -11,6 +11,7 @@ import com.esl.searchforfiles.actions.imageEditor.actions.ImageQuality.ImageQual
 import com.esl.searchforfiles.actions.imageEditor.actions.ImageResize.ImageResizeAction;
 import com.esl.searchforfiles.actions.imageEditor.actions.ImageRotate.ImageRotateAction;
 import com.esl.searchforfiles.actions.imageEditor.actions.ImageSketchFilter.ImageSketchAction;
+import com.esl.searchforfiles.localization.I18N;
 import jnafilechooser.api.JnaFileChooser;
 
 import javax.swing.*;
@@ -21,10 +22,8 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.*;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Serializa e desserializa a lista de actions ativas para/de um arquivo JSON
@@ -40,17 +39,19 @@ import java.util.Map;
  *   { "type": "sketch", "enabled": true, "kernelSize": 5, "dilateIterations": 2 }
  * ]
  */
-public class ActionPresetManager {
+public class ActionPresetManager implements I18N.LanguageChangeListener{
 
     private static final String EXT         = ".imgpreset";
     private static final String EXT_DESC    = "Image Preset (*" + EXT + ")";
     private static File file;
 
+    public ActionPresetManager() {
+        I18N.addLanguageChangeListener(this);
+    }
+
     public File getFile() {
         return file;
     }
-
-
 
     // ══════════════════════════════════════════════════════════════
     // SALVAR
@@ -66,14 +67,14 @@ public class ActionPresetManager {
     public static void savePreset(Window parent, List<ActionCardPanel> actionCards) {
         if (actionCards.isEmpty()) {
             JOptionPane.showMessageDialog(parent,
-                    "Nenhuma ação ativa para salvar.",
-                    "Salvar preset", JOptionPane.WARNING_MESSAGE);
+                    I18N.get("actionPresetManager.savePreset.showMessageDialog.text"),
+                    I18N.get("actionPresetManager.savePreset.showMessageDialog.title"), JOptionPane.WARNING_MESSAGE);
             return;
         }
 
         JnaFileChooser fa = new JnaFileChooser();
-        fa.setTitle("Salvar preset de ações");
-        fa.addFilter("Arquivo de açes (*.imgpreset)", "imgpreset");
+        fa.setTitle(I18N.get("actionPresetManager.fa.setTitle"));
+        fa.addFilter(I18N.get("actionPresetManager.fa.addFilter"), "imgpreset");
         if (fa.showSaveDialog(parent)) {
             File file = ensureExtension(fa.getSelectedFile());
             String json = serialize(actionCards);
@@ -81,12 +82,12 @@ public class ActionPresetManager {
             try (BufferedWriter w = new BufferedWriter(new FileWriter(file, StandardCharsets.UTF_8))) {
                 w.write(json);
                 JOptionPane.showMessageDialog(parent,
-                        "Preset salvo em:\n" + file.getAbsolutePath(),
-                        "Salvo", JOptionPane.INFORMATION_MESSAGE);
+                        I18N.get("actionPresetManager.fa.write.showMessageDialog.text") + file.getAbsolutePath(),
+                        I18N.get("actionPresetManager.fa.write.showMessageDialog.title"), JOptionPane.INFORMATION_MESSAGE);
             } catch (IOException e) {
                 JOptionPane.showMessageDialog(parent,
-                        "Erro ao salvar: " + e.getMessage(),
-                        "Erro", JOptionPane.ERROR_MESSAGE);
+                        I18N.get("actionPresetManager.fa.error.showMessageDialog.text") + e.getMessage(),
+                        I18N.get("actionPresetManager.fa.error.showMessageDialog.title"), JOptionPane.ERROR_MESSAGE);
             }
         }
 
@@ -122,8 +123,8 @@ public class ActionPresetManager {
     public static List<ImageEditAction> loadPreset(Window parent) {
 
         JnaFileChooser fa = new JnaFileChooser();
-       fa.setTitle("Carregar preset de ações");
-       fa.addFilter("Arquivo de Ações","imgpreset");
+       fa.setTitle(I18N.get("actionPresetManager.loadPreset.fa.setTitle"));
+       fa.addFilter(I18N.get("actionPresetManager.loadPreset.fa.addFilter"),"imgpreset");
         if (fa.showOpenDialog(parent)) {
             file = fa.getSelectedFile();
             try {
@@ -131,8 +132,8 @@ public class ActionPresetManager {
                 return deserialize(json);
             } catch (IOException | IllegalArgumentException e) {
                 JOptionPane.showMessageDialog(parent,
-                        "Erro ao carregar preset:\n" + e.getMessage(),
-                        "Erro", JOptionPane.ERROR_MESSAGE);
+                        I18N.get("actionPresetManager.loadPreset.fa.error.showMessageDialog.text") + e.getMessage(),
+                        I18N.get("actionPresetManager.loadPreset.fa.error.showMessageDialog.title"), JOptionPane.ERROR_MESSAGE);
                 return null;
             }
         }else {
@@ -416,5 +417,10 @@ public class ActionPresetManager {
 
     private static File ensureExtension(File f) {
         return f.getName().endsWith(EXT) ? f : new File(f.getAbsolutePath() + EXT);
+    }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
     }
 }

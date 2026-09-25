@@ -1,6 +1,7 @@
 package com.esl.searchforfiles.service;
 
 import com.esl.searchforfiles.database.DatabaseManager;
+import com.esl.searchforfiles.localization.I18N;
 
 import java.io.File;
 import java.io.IOException;
@@ -18,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Serviço de sincronização automática do índice
  * Apenas sincroniza pastas que já foram indexadas
  */
-public class SyncService {
+public class SyncService implements I18N.LanguageChangeListener{
 
     private final DatabaseManager dbManager;
     private final SearchService searchService;
@@ -30,6 +31,7 @@ public class SyncService {
         this.dbManager = dbManager;
         this.searchService = searchService;
         this.virtualExecutor = Executors.newVirtualThreadPerTaskExecutor(); // NOVO
+        I18N.addLanguageChangeListener(this);
     }
 
 
@@ -84,7 +86,7 @@ public class SyncService {
     }
 
     public SyncResult synchronizeFolder(String folderPath, SyncLogListener logListener) throws SQLException {
-        log(logListener, "🔄 Iniciando sincronização: " + folderPath);
+        log(logListener, I18N.get("syncservice.synchronizeFolder.log1") + folderPath);
 
         if (!isFolderIndexed(folderPath)) {
             SyncResult result = new SyncResult(folderPath);
@@ -96,8 +98,8 @@ public class SyncService {
         String syncTarget = governingRoot != null ? governingRoot : folderPath;
 
         if (!syncTarget.equals(folderPath)) {
-            log(logListener, "ℹ️ '" + folderPath + "' é coberta por raiz indexada '"
-                    + syncTarget + "' — sincronizando a raiz.");
+            log(logListener, I18N.get("syncservice.synchronizeFolder.log2") + folderPath + I18N.get("syncservice.synchronizeFolder.log3")
+                    + syncTarget + I18N.get("syncservice.synchronizeFolder.log4"));
         }
 
         boolean includeSubfolders = dbManager.getEffectiveIncludeSubfoldersPolicy(syncTarget);
@@ -106,20 +108,20 @@ public class SyncService {
         SyncResult result = new SyncResult(folderPath);
 
         try {
-            log(logListener, "📂 Lendo arquivos do disco...");
+            log(logListener, I18N.get("syncservice.synchronizeFolder.log5"));
             Map<String, FileSnapshot> filesInSystem = scanFileSystem(folderPath, includeSubfolders);
 
-            log(logListener, "🗄️ Lendo índice...");
+            log(logListener, I18N.get("syncservice.synchronizeFolder.log6"));
             Map<String, FileSnapshot> filesInIndex = getIndexedFiles(folderPath, includeSubfolders);
 
-            log(logListener, String.format("🔍 Comparando: %d no disco, %d no índice",
+            log(logListener, String.format(I18N.get("syncservice.synchronizeFolder.log7"),
                     filesInSystem.size(), filesInIndex.size()));
 
             result = compareAndSync(filesInSystem, filesInIndex, folderPath, logListener);
 
             if (result.hasChanges()) {
                 searchService.clearCache();
-                log(logListener, "🗑️ Cache limpo");
+                log(logListener, I18N.get("syncservice.synchronizeFolder.log8"));
             }
 
             result.setElapsedTime(System.currentTimeMillis() - startTime);
@@ -127,7 +129,7 @@ public class SyncService {
 
         } catch (Exception e) {
             result.setError(e.getMessage());
-            log(logListener, "❌ Erro: " + e.getMessage());
+            log(logListener, I18N.get("syncservice.synchronizeFolder.log9") + e.getMessage());
         }
 
         return result;
@@ -136,7 +138,7 @@ public class SyncService {
     private void log(SyncLogListener listener, String message) {
         System.out.println(message);
         if (listener == null) {
-            System.out.println("   [DEBUG] logListener é NULL");  // remover depois
+            System.out.println("   [DEBUG] logListener é NULL");
         } else {
             listener.onLog(message);
         }
@@ -349,7 +351,7 @@ public class SyncService {
         if (Files.exists(filePath)) {
             BasicFileAttributes attrs = Files.readAttributes(filePath, BasicFileAttributes.class);
             dbManager.indexFile(filePath, attrs);
-            log(logListener, "  ➕ Novo: " + getFileName(path));
+            log(logListener, I18N.get("syncservice.synchronizeFolder.log10") + getFileName(path));
         }
     }
 
@@ -358,13 +360,13 @@ public class SyncService {
         if (Files.exists(filePath)) {
             BasicFileAttributes attrs = Files.readAttributes(filePath, BasicFileAttributes.class);
             dbManager.indexFile(filePath, attrs);
-            log(logListener, "  ✏️ Modificado: " + getFileName(path));
+            log(logListener, I18N.get("syncservice.synchronizeFolder.log11") + getFileName(path));
         }
     }
 
     private void deleteFromIndex(String path, SyncLogListener logListener) throws SQLException {
         dbManager.deleteFile(path);
-        log(logListener, "  ➖ Deletado: " + getFileName(path));
+        log(logListener, I18N.get("syncservice.synchronizeFolder.log12") + getFileName(path));
     }
 
     /**
@@ -490,42 +492,42 @@ public class SyncService {
          */
         public String getSummary() {
             if (notIndexed) {
-                return "⚠️ Pasta não indexada - Use 'Indexar' primeiro";
+                return I18N.get("syncResult.getSummary1");
             }
 
             if (hasError()) {
-                return "❌ Erro: " + error;
+                return I18N.get("syncResult.getSummary2") + error;
             }
 
             if (!hasChanges()) {
-                return "✅ Índice sincronizado";
+                return I18N.get("syncResult.getSummary3");
             }
 
-            return String.format("✅ Sincronizado: +%d | ↻%d | -%d",
+            return String.format(I18N.get("syncResult.getSummary4"),
                     added, updated, deleted);
         }
 
         @Override
         public String toString() {
             if (notIndexed) {
-                return "\n⚠️ PASTA NÃO INDEXADA\n" +
-                        "   Use o botão 'Indexar' para indexar esta pasta primeiro.\n";
+                return I18N.get("syncResult.toString1") +
+                        I18N.get("syncResult.toString2");
             }
 
             StringBuilder sb = new StringBuilder();
             sb.append("\n╔════════════════════════════════════════════════════════════╗\n");
-            sb.append("║           RESULTADO DA SINCRONIZAÇÃO                      ║\n");
+            sb.append(I18N.get("syncResult.toString3"));
             sb.append("╚════════════════════════════════════════════════════════════╝\n");
-            sb.append(String.format("📂 Pasta: %s\n", folderPath));
-            sb.append(String.format("➕ Novos: %d arquivos\n", added));
-            sb.append(String.format("✏️ Modificados: %d arquivos\n", updated));
-            sb.append(String.format("➖ Deletados: %d arquivos\n", deleted));
-            sb.append(String.format("⏱️ Tempo: %dms\n", elapsedTime));
+            sb.append(String.format(I18N.get("syncResult.toString4"), folderPath));
+            sb.append(String.format(I18N.get("syncResult.toString5"), added));
+            sb.append(String.format(I18N.get("syncResult.toString6"), updated));
+            sb.append(String.format(I18N.get("syncResult.toString7"), deleted));
+            sb.append(String.format(I18N.get("syncResult.toString8"), elapsedTime));
 
             if (!hasChanges()) {
-                sb.append("\n✅ Índice já estava sincronizado!\n");
+                sb.append(I18N.get("syncResult.toString9"));
             } else {
-                sb.append(String.format("\n✅ Total de mudanças: %d\n", added + updated + deleted));
+                sb.append(String.format(I18N.get("syncResult.toString10"), added + updated + deleted));
             }
 
             return sb.toString();
@@ -555,5 +557,8 @@ public class SyncService {
         default void onChangesDetected(int toAdd, int toUpdate, int toDelete) {}
     }
 
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
 
+    }
 }

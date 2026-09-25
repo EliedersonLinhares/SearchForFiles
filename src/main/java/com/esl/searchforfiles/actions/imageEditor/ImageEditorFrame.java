@@ -21,6 +21,7 @@ import com.esl.searchforfiles.actions.imageEditor.actions.ImageSketchFilter.Imag
 import com.esl.searchforfiles.actions.imageEditor.actions.ImageSketchFilter.ImageSketchPanel;
 import com.esl.searchforfiles.actions.imageEditor.saveActions.ActionPresetManager;
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.ui.FileItemPanel;
 import com.esl.searchforfiles.ui.ResultsPanel;
 import com.formdev.flatlaf.FlatClientProperties;
@@ -33,7 +34,7 @@ import java.io.File;
 import java.util.*;
 import java.util.List;
 
-public class ImageEditorFrame extends JFrame {
+public class ImageEditorFrame extends JFrame implements I18N.LanguageChangeListener {
 
     // Resolução máxima do proxy de preview (px no lado maior)
     private static final int PREVIEW_MAX_PX = 1200;
@@ -66,7 +67,7 @@ public class ImageEditorFrame extends JFrame {
     private JButton prevBtn;
     private JButton nextBtn;
     private JPanel actionsContainer;
-    private JLabel lbl;
+    private JLabel actionlbl;
 
     private boolean editActionPerformed = false;
     private ActionPresetManager actionPresetManager;
@@ -75,7 +76,7 @@ public class ImageEditorFrame extends JFrame {
     // Construtor
     // ══════════════════════════════════════════════════════════════
     public ImageEditorFrame(Window owner, ResultsPanel resultsPanel, List<File> imageFiles) {
-        super("Editor de imagens — " + imageFiles.size() + " imagem(s) selecionada(s)");
+        super(I18N.get("imageEditorFrame.title1") + imageFiles.size() + I18N.get("imageEditorFrame.title2"));
         this.resultsPanel = resultsPanel;
         this.imageFiles = new ArrayList<>(imageFiles);
 
@@ -85,6 +86,7 @@ public class ImageEditorFrame extends JFrame {
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(1400, 800);
+        setMinimumSize(new Dimension(1400, 800));
         setLocationRelativeTo(owner);
         setLayout(new BorderLayout());
         setIconImages(UIConfig.IconsConfig(this));
@@ -119,6 +121,8 @@ public class ImageEditorFrame extends JFrame {
         showImage(0);
         setVisible(true);
         editActionPerformed = false;
+
+        I18N.addLanguageChangeListener(this);
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -163,7 +167,7 @@ public class ImageEditorFrame extends JFrame {
     private void buildUI() {
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
                 buildLeftPanel(), buildRightPanel());
-        split.setDividerLocation(640);
+        split.setDividerLocation(850);
         split.setResizeWeight(1.0);
         split.setDividerSize(4);
         add(split, BorderLayout.CENTER);
@@ -204,7 +208,6 @@ public class ImageEditorFrame extends JFrame {
         nextBtn = makeIconBtn("▶");
 
         counterLabel = new JLabel("1 / " + imageFiles.size());
-        //   counterLabel.setForeground(new Color(160, 160, 160));
         counterLabel.setFont(UIConfig.FONT_DEFAULT);
 
         prevBtn.addActionListener(e -> navigate(-1));
@@ -243,24 +246,12 @@ public class ImageEditorFrame extends JFrame {
         // ── Linha de ações (salvar / fechar) ──────────────────────
         JPanel closeRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
         closeRow.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, UIConfig.foreground()));
-
-//        JButton saveBtn = makeTextBtn("\uD83D\uDCBE Salvar",
-//                "Salvar a imagem no mesmo formato e caminho",
-//                "Slider.trackColor",
-//                "Component.success.borderColor");
-
-       // JButton saveBtn = makeHighlightedMediumBtn("\uD83D\uDCBE Salvar", "Salvar a imagem no mesmo formato e caminho",125,35);
-        JButton saveBtn  = UIConfig.makeHighlightedMediumBtn("✅ Converter", "Salvar a imagem no mesmo formato e caminho",135,35);
-//        JButton saveAsBtn = makeTextBtn("\uD83D\uDCBE Salvar como",
-//                "Salvar a imagem em novo formato e caminho",
-//                "Slider.trackColor",
-//                "Component.warning.borderColor");
-      //  JButton saveAsBtn = makeHighlightedMediumBtn("✅ Salvar como", "Salvar a imagem em novo formato e caminho",135,35);
-        JButton saveAsBtn  = UIConfig.makeHighlightedMediumBtn("✅ Salvar Como", "Salvar a imagem em formato diferente",135,35);
+        JButton saveBtn  = UIConfig.makeHighlightedMediumBtn(I18N.get("imageEditorFrame.saveBtn.text"), I18N.get("imageEditorFrame.saveBtn.tooltip"),135,35);
+        JButton saveAsBtn  = UIConfig.makeHighlightedMediumBtn(I18N.get("imageEditorFrame.saveAsBtn.text"), I18N.get("imageEditorFrame.saveAsBtn.tooltip"),155,35);
 
 
-        JButton closeBtn = makeTextBtn("❌ Fechar",
-                "Fechar a pagina",
+        JButton closeBtn = makeTextBtn(I18N.get("imageEditorFrame.closeBtn.text"),
+                I18N.get("imageEditorFrame.closeBtn.tooltip"),
                 "Slider.trackColor",
                 "Component.error.borderColor");
 
@@ -293,20 +284,20 @@ public class ImageEditorFrame extends JFrame {
         JPanel topBar = new JPanel(new GridLayout(2, 2, 6, 4));   // ← era (1,2,6,0)
         topBar.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
-        JButton addBtn = makeTextBtn("＋ Adicionar ação",
-                "Adicionar uma ação",
+        JButton addBtn = makeTextBtn(I18N.get("imageEditorFrame.addBtn.text"),
+                I18N.get("imageEditorFrame.addBtn.tooltip"),
                 "Slider.trackColor",
                 "Component.accentColor");
-        JButton clearBtn = makeTextBtn("🗑 Limpar todos",
-                "Adicionar uma ação",
+        JButton clearBtn = makeTextBtn(I18N.get("imageEditorFrame.clearBtn.text"),
+                I18N.get("imageEditorFrame.clearBtn.tooltip"),
                 "Slider.trackColor",
                 "Component.accentColor");
-        JButton savePreset = makeTextBtn("💾 Salvar preset",
-                "Adicionar uma ação",
+        JButton savePreset = makeTextBtn(I18N.get("imageEditorFrame.savePreset.text"),
+                I18N.get("imageEditorFrame.savePreset.tooltip"),
                 "Slider.trackColor",
                 "Component.accentColor");
-        JButton loadPreset = makeTextBtn("📂 Carregar preset",
-                "Adicionar uma ação",
+        JButton loadPreset = makeTextBtn(I18N.get("imageEditorFrame.loadPreset.text"),
+                I18N.get("imageEditorFrame.loadPreset.tooltip"),
                 "Slider.trackColor",
                 "Component.accentColor");
 
@@ -321,10 +312,10 @@ public class ImageEditorFrame extends JFrame {
         topBar.add(loadPreset);
 
 
-        lbl = new JLabel("Ações");
-        lbl.setFont(UIConfig.FONT_DEFAULT);
-        lbl.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
-        lbl.setOpaque(true);
+        actionlbl = new JLabel(I18N.get("imageEditorFrame.actionlbl"));
+        actionlbl.setFont(UIConfig.FONT_DEFAULT);
+        actionlbl.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+        actionlbl.setOpaque(true);
 
         actionsContainer = new JPanel();
         actionsContainer.setLayout(new BoxLayout(actionsContainer, BoxLayout.Y_AXIS));
@@ -335,7 +326,7 @@ public class ImageEditorFrame extends JFrame {
 
         JPanel north = new JPanel(new BorderLayout());
         north.add(topBar, BorderLayout.NORTH);
-        north.add(lbl, BorderLayout.SOUTH);
+        north.add(actionlbl, BorderLayout.SOUTH);
 
         panel.add(north, BorderLayout.NORTH);
         panel.add(scroll, BorderLayout.CENTER);
@@ -480,48 +471,48 @@ public class ImageEditorFrame extends JFrame {
     private void showAddActionMenu(Component anchor) {
         JPopupMenu menu = new JPopupMenu();
 
-        JMenuItem adjustItem = new JMenuItem("Ajuste de imagem (brilho / contraste / gamma / saturação)");
+        JMenuItem adjustItem = new JMenuItem(I18N.get("imageEditorFrame.adjustItem"));
         adjustItem.setFont(UIConfig.FONT_DEFAULT);
         adjustItem.addActionListener(e -> addAdjustAction());
         menu.add(adjustItem);
 
-        JMenuItem rotateItem = new JMenuItem("Rotacionar / Inverter imagem");
+        JMenuItem rotateItem = new JMenuItem(I18N.get("imageEditorFrame.rotateItem"));
         rotateItem.setFont(UIConfig.FONT_DEFAULT);
         rotateItem.addActionListener(e -> addImageRotateAction());
         menu.add(rotateItem);
 
-        JMenuItem resizeItem = new JMenuItem("Redimensionar imagem");
+        JMenuItem resizeItem = new JMenuItem(I18N.get("imageEditorFrame.resizeItem"));
         resizeItem.setFont(UIConfig.FONT_DEFAULT);
         resizeItem.addActionListener(e -> addImageResizeAction());
         menu.add(resizeItem);
 
-        JMenuItem cropItem = new JMenuItem("Cortar (crop)");
+        JMenuItem cropItem = new JMenuItem(I18N.get("imageEditorFrame.cropItem"));
         cropItem.setFont(UIConfig.FONT_DEFAULT);
         cropItem.addActionListener(e -> addImageCropAction());
         menu.add(cropItem);
 
-        JMenuItem sketchItem = new JMenuItem("Filtro de desenho (sketch)");
+        JMenuItem sketchItem = new JMenuItem(I18N.get("imageEditorFrame.sketchItem"));
         sketchItem.setFont(UIConfig.FONT_DEFAULT);
         sketchItem.addActionListener(e -> addImageSketchAction());
         menu.add(sketchItem);
 
-        JMenuItem brushItem = new JMenuItem("Brush de ajuste local");
+        JMenuItem brushItem = new JMenuItem(I18N.get("imageEditorFrame.brushItem"));
         brushItem.setFont(UIConfig.FONT_DEFAULT);
         brushItem.addActionListener(e -> addImageBrushAction());
         menu.add(brushItem);
 
-        JMenuItem paintBrushItem = new JMenuItem("Paint Brush (pintar cor)");
+        JMenuItem paintBrushItem = new JMenuItem(I18N.get("imageEditorFrame.paintBrushItem"));
         paintBrushItem.setFont(UIConfig.FONT_DEFAULT);
         paintBrushItem.addActionListener(e -> addImagePaintBrushAction());
         menu.add(paintBrushItem);
 
-        JMenuItem blurBrushItem = new JMenuItem("Blur Brush (desfoque local)");
+        JMenuItem blurBrushItem = new JMenuItem(I18N.get("imageEditorFrame.blurBrushItem"));
         blurBrushItem.setFont(UIConfig.FONT_DEFAULT);
         blurBrushItem.addActionListener(e -> addImageBlurBrushAction());
         menu.add(blurBrushItem);
 
 
-        JMenuItem qualityItem = new JMenuItem("Qualidade JPEG");
+        JMenuItem qualityItem = new JMenuItem(I18N.get("imageEditorFrame.qualityItem"));
         qualityItem.setFont(UIConfig.FONT_DEFAULT);
         qualityItem.addActionListener(e -> addImageQualityAction());
         menu.add(qualityItem);
@@ -711,14 +702,14 @@ public class ImageEditorFrame extends JFrame {
         requestPreviewRefresh();
 
         if (actionCards.isEmpty()) {
-            lbl.setText("Ações");
+            actionlbl.setText(I18N.get("imageEditorFrame.actionlbl"));
         }
     }
 
     private void clearAllActions() {
         if (actionCards.isEmpty()) return;
         int opt = JOptionPane.showConfirmDialog(this,
-                "Remover todas as ações?", "Confirmar",
+                I18N.get("imageEditorFrame.clearAllActions.showConfirmDialog.text"), I18N.get("imageEditorFrame.clearAllActions.showConfirmDialog.title"),
                 JOptionPane.YES_NO_OPTION);
         if (opt != JOptionPane.YES_OPTION) return;
 
@@ -727,7 +718,7 @@ public class ImageEditorFrame extends JFrame {
         actionsContainer.removeAll();
         actionsContainer.revalidate();
         actionsContainer.repaint();
-        lbl.setText("Ações");
+        actionlbl.setText(I18N.get("imageEditorFrame.actionlbl"));
         requestPreviewRefresh();
     }
 
@@ -803,21 +794,6 @@ public class ImageEditorFrame extends JFrame {
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;
     }
-    private JButton makeHighlightedMediumBtn(String text, String toolTipText, int width,int height) {
-        Map<String, Object> styleButton = Map.of(
-                "borderWidth", 3,
-                "borderColor", UIManager.getColor("Component.accentColor"),
-                "hoverBorderColor", UIManager.getColor("Component.accentColor").brighter(),
-                "focusedBorderColor", UIManager.getColor("Component.accentColor")
-        );
-        JButton btn = new JButton(text);
-        btn.setFont(UIConfig.FONT_DEFAULT_BOLD);
-        btn.putClientProperty(FlatClientProperties.STYLE, styleButton);
-        btn.setToolTipText(toolTipText);
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setPreferredSize(new Dimension(width, height));
-        return btn;
-    }
 
     /**
      * Carrega um preset do disco e reconstrói os cards na interface,
@@ -831,9 +807,9 @@ public class ImageEditorFrame extends JFrame {
         int opt = JOptionPane.YES_OPTION;
         if (!actionCards.isEmpty()) {
             opt = JOptionPane.showConfirmDialog(this,
-                    "Substituir as ações atuais pelas do preset?\n" +
-                            "Escolha \"Não\" para adicionar ao final.",
-                    "Carregar preset",
+                    I18N.get("imageEditorFrame.applyLoadedPreset.showConfirmDialog.text1") +
+                            I18N.get("imageEditorFrame.applyLoadedPreset.showConfirmDialog.text2"),
+                    I18N.get("imageEditorFrame.applyLoadedPreset.showConfirmDialog.title"),
                     JOptionPane.YES_NO_CANCEL_OPTION);
             if (opt == JOptionPane.CANCEL_OPTION) return;
         }
@@ -924,7 +900,7 @@ public class ImageEditorFrame extends JFrame {
                 default -> { /* tipo desconhecido — ignora */ }
             }
         }
-        lbl.setText("Ações - " + actionPresetManager.getFile().getName());
+        actionlbl.setText(I18N.get("imageEditorFrame..actionlbl.withActions") + actionPresetManager.getFile().getName());
         requestPreviewRefresh();
 
     }
@@ -953,4 +929,8 @@ public class ImageEditorFrame extends JFrame {
         return result;
     }
 
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
+    }
 }

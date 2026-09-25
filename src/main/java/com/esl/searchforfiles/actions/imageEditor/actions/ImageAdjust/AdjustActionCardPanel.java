@@ -4,6 +4,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageAdjust;
 import com.esl.searchforfiles.actions.imageEditor.ActionCardPanel;
 import com.esl.searchforfiles.actions.imageEditor.ImageEditorFrame;
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 
 import javax.swing.*;
 import java.awt.*;
@@ -50,7 +51,6 @@ public class AdjustActionCardPanel extends ActionCardPanel {
     // ── Painel de sliders ──────────────────────────────────────────
     private JPanel buildSlidersPanel() {
         JPanel panel = new JPanel(new GridBagLayout());
-   //     panel.setBackground(new Color(50, 50, 50));
         panel.setBorder(BorderFactory.createEmptyBorder(4, 10, 6, 10));
 
         GridBagConstraints gbc = new GridBagConstraints();
@@ -58,22 +58,22 @@ public class AdjustActionCardPanel extends ActionCardPanel {
         gbc.fill   = GridBagConstraints.HORIZONTAL;
         gbc.gridy  = GridBagConstraints.RELATIVE;
 
-        addSliderRow(panel, gbc, "Brilho",
+        addSliderRow(panel, gbc, I18N.get("adjustActionCardPanel.buildSlidersPanel.addSliderRow1"),
                 -100, 100, (int)(adjustAction.getBrightness() * 100),
                 v -> adjustAction.setBrightness(v / 100.0),
                 v -> String.format("%.2f", v / 100.0));
 
-        addSliderRow(panel, gbc, "Contraste",
+        addSliderRow(panel, gbc, I18N.get("adjustActionCardPanel.buildSlidersPanel.addSliderRow2"),
                 0, 200, (int)(adjustAction.getContrast() * 100),
                 v -> adjustAction.setContrast(v / 100.0),
                 v -> String.format("%.2f", v / 100.0));
 
-        addSliderRow(panel, gbc, "Gamma",
+        addSliderRow(panel, gbc, I18N.get("adjustActionCardPanel.buildSlidersPanel.addSliderRow3"),
                 10, 300, (int)(adjustAction.getGamma() * 100),
                 v -> adjustAction.setGamma(v / 100.0),
                 v -> String.format("%.2f", v / 100.0));
 
-        addSliderRow(panel, gbc, "Saturação",
+        addSliderRow(panel, gbc, I18N.get("adjustActionCardPanel.buildSlidersPanel.addSliderRow4"),
                 0, 300, (int)(adjustAction.getSaturation() * 100),
                 v -> adjustAction.setSaturation(v / 100.0),
                 v -> String.format("%.2f", v / 100.0));
@@ -97,18 +97,15 @@ public class AdjustActionCardPanel extends ActionCardPanel {
                               IntConsumer onChange, IntFunction<String> formatter) {
 
         JLabel nameLabel = new JLabel(name);
-   //     nameLabel.setForeground(new Color(180, 180, 180));
         nameLabel.setFont(UIConfig.FONT_DEFAULT);
-        nameLabel.setPreferredSize(new Dimension(66, 16));
+        nameLabel.setPreferredSize(new Dimension(74, 16));
 
         JSlider slider = new JSlider(min, max, initial);
-  //      slider.setBackground(new Color(50, 50, 50));
         slider.setFocusable(false);
 
         JLabel valueLabel = new JLabel(formatter.apply(initial));
-   //     valueLabel.setForeground(new Color(140, 140, 140));
         valueLabel.setFont(UIConfig.FONT_DEFAULT);
-        valueLabel.setPreferredSize(new Dimension(34, 16));
+        valueLabel.setPreferredSize(new Dimension(45, 16));
         valueLabel.setHorizontalAlignment(SwingConstants.RIGHT);
 
         slider.addChangeListener(_ -> {

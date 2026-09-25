@@ -854,3 +854,233 @@ Java_com_esl_searchforfiles_Video_FFmpegBridge_getDurationInSeconds
     }
     return 0.0;
 }
+
+/*
+ * captureCurrentFrame
+ * Captura o frame atual do contexto de player e retorna RGB24.
+ * Retorna: [width(4)|height(4)|RGB24...]
+ */
+JNIEXPORT jbyteArray JNICALL
+Java_com_esl_searchforfiles_Video_FFmpegBridge_captureCurrentFrame(
+        JNIEnv *env, jobject obj, jlong ptr)
+{
+    PlayerContext *ctx = get_ctx(ptr);
+    if (!ctx || !ctx->video_ctx || !ctx->rgb_buffer) return NULL;
+
+    int w        = ctx->video_ctx->width;
+    int h        = ctx->video_ctx->height;
+    int rgb_size = ctx->rgb_buffer_size; /* w * h * 3 */
+
+    /* Header 8 bytes + RGB */
+    int    total = 8 + rgb_size;
+    jbyteArray arr = (*env)->NewByteArray(env, total);
+    if (!arr) return NULL;
+
+    jbyte header[8];
+    header[0] = (w >> 24) & 0xFF;
+    header[1] = (w >> 16) & 0xFF;
+    header[2] = (w >>  8) & 0xFF;
+    header[3] =  w        & 0xFF;
+    header[4] = (h >> 24) & 0xFF;
+    header[5] = (h >> 16) & 0xFF;
+    header[6] = (h >>  8) & 0xFF;
+    header[7] =  h        & 0xFF;
+
+    (*env)->SetByteArrayRegion(env, arr, 0, 8,        header);
+    (*env)->SetByteArrayRegion(env, arr, 8, rgb_size,
+                               (jbyte *)ctx->rgb_buffer);
+    return arr;
+}
+
+/*
+ * captureFrameAtSeconds
+ * Faz seek para um timestamp e captura aquele frame específico.
+ * Útil para capturar qualquer momento do vídeo sem alterar a reprodução.
+ * Retorna: [width(4)|height(4)|RGB24...] ou null em erro.
+ */
+JNIEXPORT jbyteArray JNICALL
+Java_com_esl_searchforfiles_Video_FFmpegBridge_captureFrameAtSeconds(
+        JNIEnv *env, jobject obj, jlong ptr, jdouble seconds)
+{
+    PlayerContext *ctx = get_ctx(ptr);
+    if (!ctx || !ctx->video_ctx || !ctx->sws_ctx) return NULL;
+
+    int w        = ctx->video_ctx->width;
+    int h        = ctx->video_ctx->height;
+    int rgb_size = w * h * 3;
+
+    /* Seek para o timestamp pedido */
+    int64_t ts = (int64_t)(seconds * AV_TIME_BASE);
+    av_seek_frame(ctx->fmt_ctx, -1, ts, AVSEEK_FLAG_BACKWARD);
+    avcodec_flush_buffers(ctx->video_ctx);
+
+    /* Decodificar o próximo frame de vídeo disponível */
+    uint8_t *out_buf = malloc(rgb_size);
+    if (!out_buf) return NULL;
+
+    int      found  = 0;
+    AVPacket *pkt   = av_packet_alloc();
+    AVFrame  *frame = av_frame_alloc();
+
+    int packets_read = 0;
+    while (!found && packets_read < 300
+           && av_read_frame(ctx->fmt_ctx, pkt) >= 0) {
+
+        if (pkt->stream_index != ctx->video_stream_idx) {
+            av_packet_unref(pkt);
+            continue;
+        }
+        packets_read++;
+
+        if (avcodec_send_packet(ctx->video_ctx, pkt) >= 0) {
+            if (avcodec_receive_frame(ctx->video_ctx, frame) == 0) {
+
+                /* Converter para RGB24 usando o sws_ctx existente */
+                uint8_t *dst_data[4]   = { out_buf, NULL, NULL, NULL };
+                int      dst_stride[4] = { w * 3,   0,    0,    0    };
+                sws_scale(ctx->sws_ctx,
+                          (const uint8_t * const *)frame->data,
+                          frame->linesize, 0, h,
+                          dst_data, dst_stride);
+                found = 1;
+                av_frame_unref(frame);
+            }
+        }
+        av_packet_unref(pkt);
+    }
+
+    /* Flush */
+    if (!found) {
+        avcodec_send_packet(ctx->video_ctx, NULL);
+        if (avcodec_receive_frame(ctx->video_ctx, frame) == 0) {
+            uint8_t *dst_data[4]   = { out_buf, NULL, NULL, NULL };
+            int      dst_stride[4] = { w * 3,   0,    0,    0    };
+            sws_scale(ctx->sws_ctx,
+                      (const uint8_t * const *)frame->data,
+                      frame->linesize, 0, h,
+                      dst_data, dst_stride);
+            found = 1;
+        }
+        av_frame_unref(frame);
+    }
+
+    av_frame_free(&frame);
+    av_packet_free(&pkt);
+
+    if (!found) { free(out_buf); return NULL; }
+
+    /* Empacotar header + RGB */
+    int        total = 8 + rgb_size;
+    jbyteArray arr   = (*env)->NewByteArray(env, total);
+    if (!arr)  { free(out_buf); return NULL; }
+
+    jbyte header[8];
+    header[0] = (w >> 24) & 0xFF; header[1] = (w >> 16) & 0xFF;
+    header[2] = (w >>  8) & 0xFF; header[3] =  w        & 0xFF;
+    header[4] = (h >> 24) & 0xFF; header[5] = (h >> 16) & 0xFF;
+    header[6] = (h >>  8) & 0xFF; header[7] =  h        & 0xFF;
+
+    (*env)->SetByteArrayRegion(env, arr, 0, 8,        header);
+    (*env)->SetByteArrayRegion(env, arr, 8, rgb_size, (jbyte *)out_buf);
+
+    free(out_buf);
+    return arr;
+}
+
+/*
+ * saveFrameToFile
+ * Captura o frame atual e salva direto em arquivo PNG ou JPEG via FFmpeg.
+ * Retorna 0 = sucesso, -1 = erro.
+ */
+JNIEXPORT jint JNICALL
+Java_com_esl_searchforfiles_Video_FFmpegBridge_saveFrameToFile(
+        JNIEnv *env, jobject obj, jlong ptr, jstring jpath)
+{
+    PlayerContext *ctx = get_ctx(ptr);
+    if (!ctx || !ctx->video_ctx || !ctx->rgb_buffer) return -1;
+
+    const char *path = (*env)->GetStringUTFChars(env, jpath, NULL);
+
+    int w = ctx->video_ctx->width;
+    int h = ctx->video_ctx->height;
+
+    /* Detectar formato pela extensão */
+    const char *ext = strrchr(path, '.');
+    int is_png  = ext && (strcmp(ext, ".png")  == 0
+                       || strcmp(ext, ".PNG")  == 0);
+    int is_jpeg = ext && (strcmp(ext, ".jpg")  == 0
+                       || strcmp(ext, ".jpeg") == 0
+                       || strcmp(ext, ".JPG")  == 0);
+
+    if (!is_png && !is_jpeg) {
+        fprintf(stderr, "[capture] Extensão não suportada: %s\n", ext);
+        (*env)->ReleaseStringUTFChars(env, jpath, path);
+        return -1;
+    }
+
+    enum AVCodecID    codec_id = is_png ? AV_CODEC_ID_PNG : AV_CODEC_ID_MJPEG;
+    enum AVPixelFormat enc_fmt = is_png ? AV_PIX_FMT_RGB24 : AV_PIX_FMT_YUVJ420P;
+    const AVCodec    *enc      = avcodec_find_encoder(codec_id);
+    AVCodecContext   *enc_ctx  = avcodec_alloc_context3(enc);
+
+    enc_ctx->width     = w;
+    enc_ctx->height    = h;
+    enc_ctx->pix_fmt   = enc_fmt;
+    enc_ctx->time_base = (AVRational){1, 1};
+
+    avcodec_open2(enc_ctx, enc, NULL);
+
+    /* Converter RGB24 → formato do encoder */
+    AVFrame *frame = av_frame_alloc();
+    frame->width   = w;
+    frame->height  = h;
+    frame->format  = enc_fmt;
+    av_frame_get_buffer(frame, 1);
+
+    struct SwsContext *conv = sws_getContext(
+        w, h, AV_PIX_FMT_RGB24,
+        w, h, enc_fmt,
+        SWS_BILINEAR, NULL, NULL, NULL);
+
+    uint8_t *src_data[4]   = { ctx->rgb_buffer, NULL, NULL, NULL };
+    int      src_stride[4] = { w * 3,           0,    0,    0    };
+    sws_scale(conv, (const uint8_t * const *)src_data, src_stride,
+              0, h, frame->data, frame->linesize);
+    sws_freeContext(conv);
+
+    frame->pts = 0;
+
+    /* Salvar via AVFormat */
+    AVFormatContext *out_fmt = NULL;
+    avformat_alloc_output_context2(&out_fmt, NULL, "image2", path);
+
+    AVStream *stream = avformat_new_stream(out_fmt, enc);
+    avcodec_parameters_from_context(stream->codecpar, enc_ctx);
+    stream->time_base = enc_ctx->time_base;
+
+    int ret = 0;
+    if (avio_open(&out_fmt->pb, path, AVIO_FLAG_WRITE) < 0) {
+        ret = -1; goto cleanup;
+    }
+    if (avformat_write_header(out_fmt, NULL) < 0) {
+        ret = -1; goto cleanup;
+    }
+
+    {
+        AVPacket *pkt = av_packet_alloc();
+        avcodec_send_frame(enc_ctx, frame);
+        if (avcodec_receive_packet(enc_ctx, pkt) == 0) {
+            av_write_frame(out_fmt, pkt);
+        }
+        av_write_trailer(out_fmt);
+        av_packet_free(&pkt);
+    }
+
+cleanup:
+    if (out_fmt && out_fmt->pb) avio_closep(&out_fmt->pb);
+    avformat_free_context(out_fmt);
+    av_frame_free(&frame);
+    avcodec_free_context(&enc_ctx);
+    (*env)->ReleaseStringUTFChars(env, jpath, path);
+    return ret;
+}

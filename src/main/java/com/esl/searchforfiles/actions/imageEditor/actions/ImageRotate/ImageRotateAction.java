@@ -2,6 +2,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageRotate;
 
 
 import com.esl.searchforfiles.actions.imageEditor.ImageEditAction;
+import com.esl.searchforfiles.localization.I18N;
 
 import java.awt.image.BufferedImage;
 
@@ -18,7 +19,7 @@ public class ImageRotateAction extends ImageEditAction {
     private Transform transform = Transform.NONE;
 
     public ImageRotateAction() {
-        super("Girar / Inverter");
+        super(I18N.get("imageRotateAction.title"));
     }
 
     public Transform getTransform() { return transform; }

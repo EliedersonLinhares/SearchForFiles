@@ -4,6 +4,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImagePaintBrush;
 import com.esl.searchforfiles.actions.imageEditor.ActionCardPanel;
 import com.esl.searchforfiles.actions.imageEditor.ImageEditorFrame;
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -62,7 +63,7 @@ public class PaintBrushActionCardPanel extends ActionCardPanel {
 
         // ── Linha 0: preview de cor + botão JColorChooser ─────────
         g.gridy = 0; g.gridx = 0; g.weightx = 0; g.fill = GridBagConstraints.NONE;
-        root.add(makeLabel("Cor:"), g);
+        root.add(makeLabel(I18N.get("paintBrushActionCardPanel.buildPanel.makeLabel1")), g);
 
         colorPreview = new JPanel();
         colorPreview.setPreferredSize(new Dimension(28, 20));
@@ -71,11 +72,12 @@ public class PaintBrushActionCardPanel extends ActionCardPanel {
         g.gridx = 1; g.weightx = 0;
         root.add(colorPreview, g);
 
-        JButton pickerBtn = new JButton("🎨 Escolher cor");
+        JButton pickerBtn = new JButton(I18N.get("paintBrushActionCardPanel.buildPanel.pickerBtn"));
         styleSmallBtn(pickerBtn);
+        pickerBtn.setBackground(UIConfig.accent());
         pickerBtn.addActionListener(e -> {
             Color chosen = JColorChooser.showDialog(
-                    editorFrame, "Escolher cor do brush", brushAction.getBrushColor());
+                    editorFrame, I18N.get("paintBrushActionCardPanel.buildPanel.JColorChooser.showDialog"), brushAction.getBrushColor());
             if (chosen != null) applyColor(chosen);
         });
         g.gridx = 2; g.weightx = 1; g.fill = GridBagConstraints.HORIZONTAL;
@@ -92,7 +94,7 @@ public class PaintBrushActionCardPanel extends ActionCardPanel {
 
         // ── Linha 2: tipo de brush (Sólido | Suave) ───────────────
         g.gridy = 2; g.gridx = 0; g.weightx = 0; g.fill = GridBagConstraints.NONE;
-        root.add(makeLabel("Tipo:"), g);
+        root.add(makeLabel(I18N.get("paintBrushActionCardPanel.buildPanel.makeLabel2")), g);
 
         JPanel typeRow = buildTypeRow();
         g.gridx = 1; g.weightx = 1; g.gridwidth = 2; g.fill = GridBagConstraints.HORIZONTAL;
@@ -101,14 +103,14 @@ public class PaintBrushActionCardPanel extends ActionCardPanel {
 
         // ── Linha 3: opacidade ────────────────────────────────────
         g.gridy = 3;
-        addSliderRow(root, g, "Opacidade",
+        addSliderRow(root, g, I18N.get("paintBrushActionCardPanel.buildPanel.addSliderRow1"),
                 1, 100, Math.round(brushAction.getOpacity() * 100),
                 v -> brushAction.setOpacity(v / 100f),
                 v -> v + "%");
 
         // ── Linha 4: tamanho ──────────────────────────────────────
         g.gridy = 4;
-        addSliderRow(root, g, "Tamanho",
+        addSliderRow(root, g, I18N.get("paintBrushActionCardPanel.buildPanel.addSliderRow2"),
                 2, 200, brushAction.getBrushSize(),
                 brushAction::setBrushSize,
                 v -> v + " px");
@@ -117,14 +119,14 @@ public class PaintBrushActionCardPanel extends ActionCardPanel {
         g.gridy = 5; g.gridx = 0; g.weightx = 0; g.fill = GridBagConstraints.NONE;
         root.add(makeLabel(""), g);
 
-        paintBtn = new JButton("✏ Pintar");
+        paintBtn = new JButton(I18N.get("paintBrushActionCardPanel.buildPanel.paintBtn"));
         styleSmallBtn(paintBtn);
         paintBtn.setBackground(UIConfig.BLUE);
         paintBtn.addActionListener(e -> togglePaintMode());
         g.gridx = 1; g.weightx = 1; g.fill = GridBagConstraints.HORIZONTAL;
         root.add(paintBtn, g);
 
-        JButton clearBtn = new JButton("🗑 Limpar");
+        JButton clearBtn = new JButton(I18N.get("paintBrushActionCardPanel.buildPanel.clearBtn"));
         styleSmallBtn(clearBtn);
         clearBtn.setBackground(UIConfig.RED);
         clearBtn.addActionListener(e -> {
@@ -202,8 +204,8 @@ public class PaintBrushActionCardPanel extends ActionCardPanel {
     private JPanel buildTypeRow() {
         JPanel row = new JPanel(new GridLayout(1, 2, 4, 0));
 
-        solidBtn = new JToggleButton("● Sólido");
-        softBtn  = new JToggleButton("◉ Suave");
+        solidBtn = new JToggleButton(I18N.get("paintBrushActionCardPanel.buildTypeRow.solidBtn"));
+        softBtn  = new JToggleButton(I18N.get("paintBrushActionCardPanel.buildTypeRow.softBtn"));
 
         styleTypeBtn(solidBtn);
         styleTypeBtn(softBtn);
@@ -236,8 +238,8 @@ public class PaintBrushActionCardPanel extends ActionCardPanel {
     private void updateTypeStyles() {
         applyToggleStyle(solidBtn, solidBtn.isSelected());
         applyToggleStyle(softBtn,  softBtn .isSelected());
-        solidBtn.setText( solidBtn.isSelected() ? "> ● Sólido" : "● Sólido");
-        softBtn.setText( softBtn.isSelected() ? "> ◉ Suave" : "◉ Suave");
+        solidBtn.setText( solidBtn.isSelected() ? I18N.get("paintBrushActionCardPanel.updateTypeStyles.solidBtn.isSelected") : I18N.get("paintBrushActionCardPanel.buildTypeRow.solidBtn"));
+        softBtn.setText( softBtn.isSelected() ? I18N.get("paintBrushActionCardPanel.updateTypeStyles.softBtn.isSelected") : I18N.get("paintBrushActionCardPanel.buildTypeRow.softBtn"));
     }
 
     private static void applyToggleStyle(JToggleButton btn, boolean active) {
@@ -266,7 +268,7 @@ public class PaintBrushActionCardPanel extends ActionCardPanel {
 
     private void setPainting(boolean active) {
         painting = active;
-        paintBtn.setText(active ? "⏹ Parar" : "✏ Pintar");
+        paintBtn.setText(active ? I18N.get("paintBrushActionCardPanel.setPainting.paintBtn.setText.active") : I18N.get("paintBrushActionCardPanel.buildPanel.paintBtn"));
         paintBtn.setForeground(Color.white);
         paintBtn.setBackground(active ? UIConfig.BLUE : UIConfig.RED);
     }
@@ -321,7 +323,7 @@ public class PaintBrushActionCardPanel extends ActionCardPanel {
 
     private static void styleSmallBtn(JButton btn) {
         btn.setForeground(Color.WHITE);
-        btn.setFont(UIConfig.FONT_SMALL);
+        btn.setFont(UIConfig.FONT_DEFAULT);
         btn.setFocusPainted(false);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
@@ -334,7 +336,7 @@ public class PaintBrushActionCardPanel extends ActionCardPanel {
 
     private static JLabel makeLabel(String text) {
         JLabel l = new JLabel(text);
-        l.setFont(UIConfig.FONT_SMALL);
+        l.setFont(UIConfig.FONT_DEFAULT);
         return l;
     }
 }

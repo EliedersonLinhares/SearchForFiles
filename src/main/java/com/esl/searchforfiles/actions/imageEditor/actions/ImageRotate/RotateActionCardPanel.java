@@ -4,6 +4,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageRotate;
 import com.esl.searchforfiles.actions.imageEditor.ActionCardPanel;
 import com.esl.searchforfiles.actions.imageEditor.ImageEditorFrame;
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 
 import javax.swing.*;
 import java.awt.*;
@@ -43,10 +44,10 @@ public class RotateActionCardPanel extends ActionCardPanel {
         JPanel panel = new JPanel(new GridLayout(1, 4, 6, 0));
         panel.setBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10));
 
-        addBtn(panel, "↺ 90°",  "Anti-horário",  ImageRotateAction.Transform.ROTATE_CCW);
-        addBtn(panel, "↻ 90°",  "Horário",       ImageRotateAction.Transform.ROTATE_CW);
-        addBtn(panel, "⇔",      "Flip H",        ImageRotateAction.Transform.FLIP_H);
-        addBtn(panel, "⇕",      "Flip V",        ImageRotateAction.Transform.FLIP_V);
+        addBtn(panel, "↺ 90°", I18N.get("rotateActionCardPanel.buildButtonsPanel.addbtn.tooltiptext1"),  ImageRotateAction.Transform.ROTATE_CCW);
+        addBtn(panel, "↻ 90°",  I18N.get("rotateActionCardPanel.buildButtonsPanel.addbtn.tooltiptext2"),       ImageRotateAction.Transform.ROTATE_CW);
+        addBtn(panel, "⇔",      I18N.get("rotateActionCardPanel.buildButtonsPanel.addbtn.tooltiptext3"),        ImageRotateAction.Transform.FLIP_H);
+        addBtn(panel, "⇕",      I18N.get("rotateActionCardPanel.buildButtonsPanel.addbtn.tooltiptext4"),        ImageRotateAction.Transform.FLIP_V);
 
         return panel;
     }

@@ -4,6 +4,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageResize;
 import com.esl.searchforfiles.actions.imageEditor.ActionCardPanel;
 import com.esl.searchforfiles.actions.imageEditor.ImageEditorFrame;
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -28,7 +29,7 @@ public class ResizeActionCardPanel extends ActionCardPanel {
 
     // ── Widgets ───────────────────────────────────────────────────
     private final JComboBox<String> modeCombo = new JComboBox<>(
-            new String[]{"Manual", "Porcentagem"});
+            new String[]{I18N.get("resizeActionCardPanel.modeCombo1"), I18N.get("resizeActionCardPanel.modeCombo2")});
 
     // Painel manual
     private final JTextField widthField   = new JTextField(6);
@@ -43,7 +44,7 @@ public class ResizeActionCardPanel extends ActionCardPanel {
     // Painel cardável (CardLayout troca entre os dois modos)
     private final JPanel     modeCards    = new JPanel(new CardLayout());
 
-    private static final String CARD_MANUAL = "manual";
+    private static final String CARD_MANUAL = I18N.get("resizeActionCardPanel.modeCombo1");
     private static final String CARD_PCT    = "pct";
 
     // ── Construtor ────────────────────────────────────────────────
@@ -71,7 +72,7 @@ public class ResizeActionCardPanel extends ActionCardPanel {
         // ── Linha do combobox ──────────────────────────────────────
         JPanel topRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
 
-        JLabel modeLabel = makeLabel("Modo:");
+        JLabel modeLabel = makeLabel(I18N.get("resizeActionCardPanel.modeLabel"));
         styleModeCombo();
 
         topRow.add(modeLabel);
@@ -101,7 +102,7 @@ public class ResizeActionCardPanel extends ActionCardPanel {
         // Linha 0 — Largura
         g.gridy = 0;
         g.gridx = 0; g.weightx = 0; g.fill = GridBagConstraints.NONE;
-        panel.add(makeLabel("Largura:"), g);
+        panel.add(makeLabel(I18N.get("resizeActionCardPanel.makeLabel1")), g);
 
         styleField(widthField);
         g.gridx = 1; g.weightx = 1; g.fill = GridBagConstraints.HORIZONTAL;
@@ -121,7 +122,7 @@ public class ResizeActionCardPanel extends ActionCardPanel {
         // Linha 1 — Altura
         g.gridy = 1;
         g.gridx = 0; g.weightx = 0; g.fill = GridBagConstraints.NONE;
-        panel.add(makeLabel("Altura:"), g);
+        panel.add(makeLabel(I18N.get("resizeActionCardPanel.makeLabel2")), g);
 
         styleField(heightField);
         g.gridx = 1; g.weightx = 1; g.fill = GridBagConstraints.HORIZONTAL;
@@ -154,9 +155,9 @@ public class ResizeActionCardPanel extends ActionCardPanel {
         ((AbstractDocument) pctField.getDocument()).setDocumentFilter(
                 new DecimalFilter());
 
-        panel.add(makeLabel("Escala:"));
+        panel.add(makeLabel(I18N.get("resizeActionCardPanel.buildPercentagePanel.makeLabel1")));
         panel.add(pctField);
-        panel.add(makeLabel("%  (100 = tamanho original)"));
+        panel.add(makeLabel(I18N.get("resizeActionCardPanel.buildPercentagePanel.makeLabel2")));
 
         pctField.getDocument().addDocumentListener(onTextChange(() -> {
             double v = parseDouble(pctField, 100.0);
@@ -259,7 +260,7 @@ public class ResizeActionCardPanel extends ActionCardPanel {
 
     private void styleLockButton() {
         lockBtn.setSelected(true);
-        lockBtn.setToolTipText("Restringir proporções");
+        lockBtn.setToolTipText(I18N.get("resizeActionCardPanel.lockBtn.setToolTipText"));
         lockBtn.setText(lockIcon(true));
         lockBtn.setFont(UIConfig.FONT_DEFAULT);
         lockBtn.setForeground(UIConfig.BLUE);

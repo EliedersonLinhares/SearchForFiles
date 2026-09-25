@@ -49,11 +49,6 @@ public class IndexService implements I18N.LanguageChangeListener {
         I18N.addLanguageChangeListener(this);
     }
 
-    @Override
-    public void onLanguageChanged(Locale newLocale) {
-
-    }
-
     /**
      * Callback de log para reportar progresso textual da indexação.
      * Desacopla o IndexService de qualquer framework de UI —
@@ -333,5 +328,9 @@ public class IndexService implements I18N.LanguageChangeListener {
                 Thread.currentThread().interrupt();
             }
         }
+    }
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
     }
 }

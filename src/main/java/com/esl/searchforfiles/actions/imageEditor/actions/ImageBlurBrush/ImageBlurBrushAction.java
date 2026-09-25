@@ -2,6 +2,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageBlurBrush;
 
 
 import com.esl.searchforfiles.actions.imageEditor.ImageEditAction;
+import com.esl.searchforfiles.localization.I18N;
 
 import java.awt.image.BufferedImage;
 
@@ -19,7 +20,7 @@ public class ImageBlurBrushAction extends ImageEditAction {
     private float[][] mask   = null;   // [y][x]  0.0–1.0
 
     public ImageBlurBrushAction() {
-        super("Blur Brush");
+        super(I18N.get("imageBlurBrushAction.title"));
         syncParams();
     }
 

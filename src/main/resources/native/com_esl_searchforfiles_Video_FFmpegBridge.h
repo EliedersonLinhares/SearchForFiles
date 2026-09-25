@@ -207,6 +207,30 @@ JNIEXPORT jstring JNICALL Java_com_esl_searchforfiles_Video_FFmpegBridge_pollSub
 JNIEXPORT jdouble JNICALL Java_com_esl_searchforfiles_Video_FFmpegBridge_pollVideoFramePts
   (JNIEnv *, jobject, jlong);
 
+/*
+ * Class:     com_esl_searchforfiles_Video_FFmpegBridge
+ * Method:    captureCurrentFrame
+ * Signature: (J)[B
+ */
+JNIEXPORT jbyteArray JNICALL Java_com_esl_searchforfiles_Video_FFmpegBridge_captureCurrentFrame
+  (JNIEnv *, jobject, jlong);
+
+/*
+ * Class:     com_esl_searchforfiles_Video_FFmpegBridge
+ * Method:    captureFrameAtSeconds
+ * Signature: (JD)[B
+ */
+JNIEXPORT jbyteArray JNICALL Java_com_esl_searchforfiles_Video_FFmpegBridge_captureFrameAtSeconds
+  (JNIEnv *, jobject, jlong, jdouble);
+
+/*
+ * Class:     com_esl_searchforfiles_Video_FFmpegBridge
+ * Method:    saveFrameToFile
+ * Signature: (JLjava/lang/String;)I
+ */
+JNIEXPORT jint JNICALL Java_com_esl_searchforfiles_Video_FFmpegBridge_saveFrameToFile
+  (JNIEnv *, jobject, jlong, jstring);
+
 #ifdef __cplusplus
 }
 #endif

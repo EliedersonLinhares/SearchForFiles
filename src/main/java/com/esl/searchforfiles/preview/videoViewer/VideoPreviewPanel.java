@@ -1,18 +1,21 @@
 package com.esl.searchforfiles.preview.videoViewer;
 
 import com.esl.searchforfiles.Video.FFmpegBridge;
+import com.esl.searchforfiles.Video.VideoFrameCapture;
 
 import javax.sound.sampled.*;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 public class VideoPreviewPanel extends JPanel {
 
     private final FFmpegBridge bridge = new FFmpegBridge();
+    private VideoFrameCapture frameCapture;
     private final java.util.ArrayDeque<double[]> pendingSubStarts = new java.util.ArrayDeque<>();
     private final java.util.ArrayDeque<String> pendingSubTexts = new java.util.ArrayDeque<>();
     private long videoCtx = 0L;
@@ -36,6 +39,7 @@ public class VideoPreviewPanel extends JPanel {
     private volatile double subtitleEndTime = -1;
     private volatile boolean subtitlesEnabled = false;
     private Double subtitleClockOffset = null; // calibrado na primeira legenda exibida
+    private boolean isAudio;
 
     // Ajuste este valor em segundos se notar que precisa de mais ou menos correção
 // 0.15 significa que o áudio físico está saindo 150ms atrás do relógio lógico
@@ -63,7 +67,6 @@ public class VideoPreviewPanel extends JPanel {
             System.err.println("[Player] Falha ao abrir o vídeo: " + filepath);
             return false;
         }
-
         videoW = bridge.getWidth(videoCtx);
         videoH = bridge.getHeight(videoCtx);
         frameRate = bridge.getFrameRate(videoCtx);
@@ -82,16 +85,26 @@ public class VideoPreviewPanel extends JPanel {
             frameTargetBuffer = null;
         }
 
+
         initAudio();
         currentSeconds = 0.0;
 
+        String extension =  getExtension(filepath);
+        isAudio = extension.equals("mp3") || extension.equals("wav") || extension.equals("ogg") ||
+                extension.equals("wma") || extension.equals("aac") || extension.equals("aiff") || extension.equals("flac");
         // Só define tamanho preferido baseado no vídeo se ele existir de fato;
         // caso contrário, mantém o tamanho atual (o VideoPlayerFrame já define
         // 680x250 para áudio puro antes/depois do open())
-        if (hasVideo) {
+        if (!isAudio) {
             setPreferredSize(new Dimension(videoW, videoH));
             revalidate();
         }
+
+        // Inicializar captura apontando para a pasta do vídeo
+        frameCapture = new VideoFrameCapture(bridge, videoCtx);
+        frameCapture.setSilentCapture(true);   // sem diálogos
+        frameCapture.setShowPreview(false);    // sem preview
+        frameCapture.setDefaultOutputDir(new File(filepath).getParentFile());
 
         repaint();
         return true;
@@ -256,18 +269,6 @@ public class VideoPreviewPanel extends JPanel {
             // 3. Processa o frame gráfico de vídeo
             boolean frameUpdated = processNextVideoFrame();
 
-            // ── CORREÇÃO DO RELÓGIO NATIVO ──
-//            if (hasAudio && audioLine.isActive()) {
-//                // Obtém quantos segundos de áudio a placa de som REALMENTE tocou desde que deu Play
-//                double playedAudioSeconds = audioLine.getMicrosecondPosition() / 1_000_000.0;
-//
-//                // O tempo atual é o ponto onde o áudio começou (ou após o seek) + o que a placa já tocou
-//                currentSeconds = audioStartTimeOffset + playedAudioSeconds;
-//            } else if (frameUpdated) {
-//                // Fallback caso seja um vídeo mudo (sem áudio): avança baseado na taxa de quadros (FPS)
-//                currentSeconds += (1.0 / frameRate);
-//            }
-
             // ── CORREÇÃO DO RELÓGIO NATIVO (COM OFFSET FIXO) ──
             if (hasAudio && audioLine.isActive()) {
                 // Obtém quantos segundos de áudio a placa processou logicamente
@@ -360,7 +361,7 @@ public class VideoPreviewPanel extends JPanel {
         if (changed) repaint();
     }
 
-    private boolean processNextVideoFrame() {
+    protected boolean processNextVideoFrame() {
         if (frameTargetBuffer == null) {
             // Áudio puro: descarta qualquer frame de vídeo "fantasma" que porventura
             // ainda venha da fila nativa, sem tentar desenhar nada
@@ -485,5 +486,108 @@ public class VideoPreviewPanel extends JPanel {
         pendingSubTexts.clear();
         subtitleClockOffset = null; // recalibra na próxima legenda que chegar
         bridge.setSubtitleTrack(videoCtx, index);
+    }
+
+    /**
+     * Faz seek e exibe o frame mesmo com o vídeo pausado.
+     */
+    public void seekAndRefresh(double seconds) {
+        if (videoCtx == 0L) return;
+
+        // 1. Seek nativo (já limpa as filas e faz flush)
+        seek(seconds);
+
+        // 2. Se pausado, forçar exibição do frame via captura direta
+        if (!isPlaying) refreshFrameAt(seconds);
+    }
+    /**
+     * Captura e exibe o frame no timestamp dado sem alterar o estado de reprodução.
+     * Usa captureFrameAtSeconds do bridge — mais confiável que depender das filas.
+     */
+    private void refreshFrameAt(double seconds) {
+        new Thread(() -> {
+            try {
+                Thread.sleep(100); // aguarda seek estabilizar no C
+            } catch (InterruptedException ignored) {}
+
+            // Capturar frame via JNI diretamente (independente das filas)
+            byte[] raw = bridge.captureFrameAtSeconds(videoCtx, seconds);
+            if (raw == null || raw.length < 8) {
+                // Fallback: tentar via filas normais
+                bridge.grabNextFrames(videoCtx);
+                raw = bridge.pollVideoFrame(videoCtx);
+                if (raw == null) return;
+
+                // raw aqui é RGB direto (sem header)
+                applyRgbToFrame(raw);
+            } else {
+                // raw tem header [width(4)|height(4)|RGB...]
+                int w = readInt(raw, 0);
+                int h = readInt(raw, 4);
+                if (w != videoW || h != videoH) return;
+
+                byte[] pixels = new byte[raw.length - 8];
+                System.arraycopy(raw, 8, pixels, 0, pixels.length);
+                applyRgbToFrame(pixels);
+            }
+
+            SwingUtilities.invokeLater(this::repaint);
+        }, "SeekRefresh").start();
+    }
+
+    /**
+     * Copia array RGB24 para o frameTargetBuffer (BGR interno do Java).
+     */
+    private void applyRgbToFrame(byte[] rgb) {
+        if (frameTargetBuffer == null || rgb.length != frameTargetBuffer.length) return;
+        synchronized (this) {
+            for (int i = 0; i < rgb.length; i += 3) {
+                frameTargetBuffer[i]     = rgb[i + 2]; // B
+                frameTargetBuffer[i + 1] = rgb[i + 1]; // G
+                frameTargetBuffer[i + 2] = rgb[i];     // R
+            }
+        }
+    }
+
+    private static int readInt(byte[] b, int off) {
+        return ((b[off] & 0xFF) << 24) | ((b[off+1] & 0xFF) << 16)
+                | ((b[off+2] & 0xFF) << 8) | (b[off+3] & 0xFF);
+    }
+    /**
+     * Captura o frame atual silenciosamente na mesma pasta do vídeo.
+     *
+     * @param videoFilePath  Caminho do vídeo em reprodução
+     * @param currentFrame   Número do frame atual (para o nome do arquivo)
+     */
+    public void captureFrame(String videoFilePath, long currentFrame) {
+        if (frameCapture == null || videoCtx == 0L) {
+            System.err.println("[Capture] Player não inicializado.");
+            return;
+        }
+
+        // Garantir que a pasta de saída sempre aponta para a pasta do vídeo atual
+        frameCapture.setDefaultOutputDir(
+                new File(videoFilePath).getParentFile());
+
+        frameCapture.captureAndSave(null, videoFilePath, currentFrame);
+    }
+
+    public double getFrameRate() {
+        return frameRate;
+    }
+
+    public boolean isAudio() {
+        return isAudio;
+    }
+
+    public static String getExtension(String nameFile) {
+        if (nameFile == null) return "";
+        int pontoIndex = nameFile.lastIndexOf(".");
+
+        // Garante que o ponto existe e não é o primeiro caractere (ex: ".gitignore")
+        if (pontoIndex >= 0) {
+            return nameFile.substring(pontoIndex + 1).toLowerCase();
+        }
+        return "";
     }
 }

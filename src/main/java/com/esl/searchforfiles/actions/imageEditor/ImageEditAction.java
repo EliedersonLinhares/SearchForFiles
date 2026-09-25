@@ -24,7 +24,7 @@ public class ImageEditAction {
 
     /** Texto resumido exibido no corpo do card de ação. */
     public String getSummary() {
-        if (params.isEmpty()) return "(sem parâmetros)";
+        if (params.isEmpty()) return "(no parameters)";
         StringBuilder sb = new StringBuilder();
         params.forEach((k, v) -> sb.append(k).append(": ").append(v).append("  "));
         return sb.toString().trim();

@@ -573,86 +573,6 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
      * @param pushHistory true  = navegação normal (empurra no histórico)
      *                    false = movimento pelo histórico (back/forward)
      */
-
-
-//    public void navigateTo(String path, boolean pushHistory) {
-//        selectedPath = path;
-//        if (pushHistory) navigationHistory.push(path);
-//
-//        searchPanel.updateNavigationState(navigationHistory);
-//        searchPanel.clearSearchTerm();
-//        subFolderPanel.loadSubfolders(selectedPath, controller);
-//        currentPage = 1;
-//
-//        bottomIndicatorPanel.showSyncIndicator(I18N.get("fileExplorerSwing.showSyncIndicator"));
-//        bottomIndicatorPanel.setWorking(true);
-//
-//        // Cria o diálogo antecipadamente para poder referenciar dentro da tarefa
-//        BlockingDialog dlg = new BlockingDialog(
-//                this,
-//                I18N.get("fileExplorerSwing.BlockingDialog.message"),
-//                path);
-//
-//        // NOVO: guarda o status descoberto durante a sincronização
-//        final boolean[] folderIndexed = {false};
-//        final boolean[] changed = {false};
-//
-//        BlockingTaskRunner.run(dlg,
-//                // ── Tarefa em background (Runnable, não Consumer) ─────
-//                () -> {
-//                    try {
-//                        CountDownLatch latch = new CountDownLatch(1);
-//
-//                        controller.syncFolderIfNeeded(path,dlg::appendLog,
-//                                new SearchController.SyncCallback() {
-//                                    @Override
-//                                    public void onSyncCompleted(SyncService.SyncResult result) {
-//                                        folderIndexed[0] = !result.isNotIndexed(); // NOVO
-//                                        changed[0] = result.hasChanges();
-//                                        if (!result.isNotIndexed()) {
-//                                            // dlg é acessado diretamente — sem parâmetro
-//                                            dlg.setSubMessage(
-//                                                    result.hasChanges()
-//                                                            ? String.format(I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.run"),
-//                                                            result.getAdded(),
-//                                                            result.getUpdated(),
-//                                                            result.getDeleted())
-//                                                            : I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.result"));
-//
-//                                            controller.startMonitoringAsync(path);
-//                                        } else {
-//                                            dlg.setSubMessage(I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.notIndexed"));
-//                                        }
-//                                        latch.countDown();
-//                                    }
-//
-//                                    @Override
-//                                    public void onSyncError(Exception e) {
-//                                        dlg.setSubMessage(I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.error"));
-//                                        latch.countDown();
-//                                    }
-//                                });
-//
-//                        latch.await();
-//                        if (changed[0]) Thread.sleep(1800);
-//
-//                    } catch (InterruptedException e) {
-//                        Thread.currentThread().interrupt();
-//                    }
-//                },
-//
-//                // ── Callback na EDT após a tarefa ─────────────────────
-//                () -> {
-//                    bottomIndicatorPanel.hideSyncIndicator(false);
-//                    searchPanel.setIndexButtonEnabled(!folderIndexed[0]); // NOVO
-//                    bottomIndicatorPanel.setWorking(false);
-//                    searchPanel.setIndexButtonEnabled(!folderIndexed[0] && !getController().isDriveRoot(selectedPath)); // NOVO: bloqueia raiz de drive também
-//                    showingWelcome = false;
-//                    performCurrentSearch();
-//                    subFolderPanel.reload();
-//                }
-//        );
-//    }
     public void navigateTo(String path, boolean pushHistory) {
         selectedPath = path;
         if (pushHistory) navigationHistory.push(path);
@@ -766,7 +686,7 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
         // NOVO: Split pane vertical (Tree em cima, Favoritos embaixo)
         JSplitPane verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
                 treePanel, favoritesPanel);
-        verticalSplit.setDividerLocation(400); // Tree fica com 400px de altura
+        verticalSplit.setDividerLocation(300); // Tree fica com 400px de altura
         verticalSplit.setResizeWeight(0.67); // 2/3 para tree, 1/3 para favoritos
         verticalSplit.setBorder(BorderFactory.createEmptyBorder());
 

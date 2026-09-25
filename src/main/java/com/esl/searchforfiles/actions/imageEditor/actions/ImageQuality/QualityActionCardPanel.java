@@ -46,7 +46,6 @@ public class QualityActionCardPanel extends ActionCardPanel {
         g.gridy = 0;
 
         JLabel nameLabel = makeLabel("Qualidade:");
-       // nameLabel.setPreferredSize(new Dimension(70, 16));
         g.gridx = 0; g.weightx = 0; g.fill = GridBagConstraints.NONE;
         root.add(nameLabel, g);
 

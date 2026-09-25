@@ -1,6 +1,7 @@
 package com.esl.searchforfiles.actions.imageEditor.actions.ImageSketchFilter;
 
 import com.esl.searchforfiles.actions.imageEditor.ImageEditAction;
+import com.esl.searchforfiles.localization.I18N;
 
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
@@ -16,7 +17,7 @@ public class ImageSketchAction extends ImageEditAction {
     private boolean effectApplied    = false;
 
     public ImageSketchAction() {
-        super("Filtro de desenho");
+        super(I18N.get("imageSketchAction.title"));
         syncParams();
     }
 

@@ -1,5 +1,7 @@
 package com.esl.searchforfiles.actions.imageEditor;
 
+import com.esl.searchforfiles.localization.I18N;
+
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import java.awt.*;
@@ -8,17 +10,20 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
-public class ImageSaveManager {
+public class ImageSaveManager implements I18N.LanguageChangeListener {
 
     private final Component parent;
     private File lastDirectory = null;
 
 
     public ImageSaveManager(Component parent) {
+
         this.parent = parent;
+        I18N.addLanguageChangeListener(this);
     }
 
     // ── API pública ────────────────────────────────────────────────
@@ -37,8 +42,8 @@ public class ImageSaveManager {
                         UnaryOperator<BufferedImage> actions,
                         Consumer<List<File>> onDone) {
         int confirm = JOptionPane.showConfirmDialog(parent,
-                "<html>Sobrescrever <b>" + files.size() + "</b> arquivo(s) original(is) com as alterações?</html>",
-                "Confirmar salvamento", JOptionPane.YES_NO_OPTION,
+                I18N.get("imageSaveManager.saveAll.showConfirmDialog.text1") + files.size() + I18N.get("imageSaveManager.saveAll.showConfirmDialog.text2"),
+                I18N.get("imageSaveManager.saveAll.showConfirmDialog.title"), JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE);
         if (confirm != JOptionPane.YES_OPTION) return;
 
@@ -83,8 +88,8 @@ public class ImageSaveManager {
         // ── Escolha de formato ─────────────────────────────────────
         String[] fmtOptions = {"JPEG", "PNG", "GIF", "BMP", "WEBP", "TIFF", "PSD"};
         int fmtChoice = JOptionPane.showOptionDialog(parent,
-                "Escolha o formato de saída para todas as imagens:",
-                "Salvar como",
+                I18N.get("imageSaveManager.saveAllAs.showConfirmDialog.text"),
+                I18N.get("imageSaveManager.saveAllAs.showConfirmDialog.title"),
                 JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
                 null, fmtOptions, fmtOptions[0]);
         if (fmtChoice < 0) return;
@@ -101,7 +106,7 @@ public class ImageSaveManager {
         // ── Escolha de pasta via JFileChooser (DIRECTORIES_ONLY) ──
         JFileChooser chooser = new JFileChooser(
                 lastDirectory != null ? lastDirectory : originalDir);
-        chooser.setDialogTitle("Escolha a pasta de destino");
+        chooser.setDialogTitle(I18N.get("imageSaveManager.chooser.setDialogTitle"));
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         chooser.setAcceptAllFileFilterUsed(false);
 
@@ -124,19 +129,21 @@ public class ImageSaveManager {
 
         if (!willOverwrite.isEmpty()) {
             String hint = canonicalQuietly(destDir).equals(canonicalQuietly(originalDir))
-                    ? "A pasta escolhida é a mesma dos originais."
-                    : "A pasta de destino já contém arquivos com o mesmo nome.";
+                    ? I18N.get("imageSaveManager.willOverwrite.hint1")
+                    : I18N.get("imageSaveManager.willOverwrite.hint2");
             int confirm = JOptionPane.showConfirmDialog(parent,
-                    "<html>" + hint + " Os seguintes arquivos serão sobrescritos:<br><br>"
-                            + String.join("<br>", willOverwrite)
-                            + "<br><br>Deseja continuar?</html>",
-                    "Confirmar sobrescrita", JOptionPane.YES_NO_OPTION,
+                    I18N.get("imageSaveManager.willOverwrite.showConfirmDialog.text1") + hint + I18N.get("imageSaveManager.willOverwrite.showConfirmDialog.text2")
+                            + String.join(I18N.get("imageSaveManager.willOverwrite.showConfirmDialog.text3"), willOverwrite)
+                            + I18N.get("imageSaveManager.willOverwrite.showConfirmDialog.text4"),
+                    I18N.get("imageSaveManager.willOverwrite.showConfirmDialog.title"), JOptionPane.YES_NO_OPTION,
                     JOptionPane.WARNING_MESSAGE);
             if (confirm != JOptionPane.YES_OPTION) return;
         }
 
         writeBatch(images, targets, actions, onDone);
     }
+
+
 
     // ── Núcleo de escrita em lote ──────────────────────────────────
 
@@ -151,13 +158,13 @@ public class ImageSaveManager {
 
         // Diálogo de progresso
         JDialog progress = new JDialog((Window) SwingUtilities.getWindowAncestor(parent),
-                "Salvando…", Dialog.ModalityType.MODELESS);
+                I18N.get("imageSaveManager.writeBatch.progress"), Dialog.ModalityType.MODELESS);
         progress.setSize(360, 110);
         progress.setLocationRelativeTo(parent);
         progress.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         progress.setResizable(false);
 
-        JLabel statusLabel = new JLabel("Iniciando…", SwingConstants.CENTER);
+        JLabel statusLabel = new JLabel(I18N.get("imageSaveManager.writeBatch.statusLabel"), SwingConstants.CENTER);
         JProgressBar bar   = new JProgressBar(0, total);
         bar.setStringPainted(true);
 
@@ -182,7 +189,7 @@ public class ImageSaveManager {
                         BufferedImage result = actions.apply(images.get(t.imageIndex()));
                         result = prepareForFormat(result, t.format());
                         if (!ImageIO.write(result, t.format(), t.file()))
-                            throw new IOException("Sem writer para: " + t.format());
+                            throw new IOException(I18N.get("imageSaveManager.writeBatch.result.IOException") + t.format());
                         savedFiles.add(t.file()); // ← registra somente os bem-sucedidos
                     } catch (Exception ex) {
                         errors.add(t.file().getName() + ": " + ex.getMessage());
@@ -196,7 +203,7 @@ public class ImageSaveManager {
             protected void process(List<Integer> chunks) {
                 int last = chunks.get(chunks.size() - 1);
                 bar.setValue(last + 1);
-                statusLabel.setText("Salvando " + (last + 1) + " de " + total + "…");
+                statusLabel.setText(I18N.get("imageSaveManager.writeBatch.statusLabel2") + (last + 1) + I18N.get("imageSaveManager.writeBatch.statusLabel3") + total + "…");
             }
 
             @Override
@@ -205,13 +212,13 @@ public class ImageSaveManager {
                 try {
                     List<String> errs = get();
                     if (errs.isEmpty()) {
-                        showInfo(total + " imagem(s) salva(s) com sucesso.");
+                        showInfo(total + I18N.get("imageSaveManager.writeBatch.showInfo"));
                     } else {
-                        showError("<html>Concluído com " + errs.size() + " erro(s):<br><br>"
-                                + String.join("<br>", errs) + "</html>");
+                        showError(I18N.get("imageSaveManager.writeBatch.showError1") + errs.size() + I18N.get("imageSaveManager.writeBatch.showError2")
+                                + String.join(I18N.get("imageSaveManager.writeBatch.showError3"), errs) + I18N.get("imageSaveManager.writeBatch.showError4"));
                     }
                 } catch (Exception ex) {
-                    showError("Erro inesperado:\n" + ex.getMessage());
+                    showError(I18N.get("imageSaveManager.writeBatch.exception.showError") + ex.getMessage());
                 }
                 // Passa a lista real de arquivos salvos para o callback
                 if (onDone != null)
@@ -250,10 +257,14 @@ public class ImageSaveManager {
     }
 
     private void showInfo(String message) {
-        JOptionPane.showMessageDialog(parent, message, "Salvo", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(parent, message, I18N.get("imageSaveManager.showInfo.showMessageDialog.title"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     private void showError(String message) {
-        JOptionPane.showMessageDialog(parent, message, "Erro ao salvar", JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(parent, message, I18N.get("imageSaveManager.showError.showMessageDialog.title"), JOptionPane.ERROR_MESSAGE);
+    }
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
     }
 }

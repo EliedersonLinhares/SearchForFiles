@@ -105,4 +105,17 @@ public class FFmpegBridge {
     public native String  pollSubtitleFrame(long ctx); // "start;end;texto" ou null
     public native double pollVideoFramePts(long ctx);
 
+    /** Captura o frame atualmente no rgb_buffer (último frame exibido). */
+    public native byte[] captureCurrentFrame(long ctx);
+
+    /** Faz seek e captura o frame no timestamp indicado (em segundos). */
+    public native byte[] captureFrameAtSeconds(long ctx, double seconds);
+
+    /**
+     * Captura o frame atual e salva direto em arquivo via FFmpeg.
+     * @param path  Caminho de saída (.png ou .jpg)
+     * @return      0 = sucesso, -1 = erro
+     */
+    public native int saveFrameToFile(long ctx, String path);
+
 }

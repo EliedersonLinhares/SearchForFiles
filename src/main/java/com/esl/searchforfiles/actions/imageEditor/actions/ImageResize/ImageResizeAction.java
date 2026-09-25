@@ -2,6 +2,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageResize;
 
 
 import com.esl.searchforfiles.actions.imageEditor.ImageEditAction;
+import com.esl.searchforfiles.localization.I18N;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -17,7 +18,7 @@ public class ImageResizeAction extends ImageEditAction {
     private double percentage = 100.0; // 1..∞  (100 = sem efeito)
 
     public ImageResizeAction() {
-        super("Redimensionar");
+        super(I18N.get("ImageResizeAction.title"));
     }
 
     // ── Getters / Setters ─────────────────────────────────────────

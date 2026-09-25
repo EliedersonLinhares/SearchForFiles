@@ -4,6 +4,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageCrop;
 import com.esl.searchforfiles.actions.imageEditor.ActionCardPanel;
 import com.esl.searchforfiles.actions.imageEditor.ImageEditorFrame;
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 
 import javax.swing.*;
 import java.awt.*;
@@ -30,11 +31,11 @@ public class CropActionCardPanel extends ActionCardPanel {
 
     // ── Widgets ───────────────────────────────────────────────────
     private final JComboBox<ImageCropAction.AspectRatioPreset> aspectCombo;
-    private final JLabel   regionLabel  = new JLabel("não definida");
-    private final JButton  defineBtn    = new JButton("✏ Definir região");
-    private final JButton  clearBtn     = new JButton("✕ Limpar");
-    private final JButton  confirmBtn   = new JButton("✓ Confirmar");
-    private final JButton  cancelSelBtn = new JButton("✕ Cancelar seleção");
+    private final JLabel   regionLabel  = new JLabel(I18N.get("cropActionCardPanel.regionLabel"));
+    private final JButton  defineBtn    = new JButton(I18N.get("cropActionCardPanel.defineBtn"));
+    private final JButton  clearBtn     = new JButton(I18N.get("cropActionCardPanel.clearBtn"));
+    private final JButton  confirmBtn   = new JButton(I18N.get("cropActionCardPanel.confirmBtn"));
+    private final JButton  cancelSelBtn = new JButton(I18N.get("cropActionCardPanel.cancelSelBtn"));
     private final JPanel   cropBtnRow   = new JPanel(new GridLayout(1, 2, 6, 0));
 
     private Consumer<ImageCropAction> cropModeCallback;
@@ -70,7 +71,7 @@ public class CropActionCardPanel extends ActionCardPanel {
 
         // Linha 0 — Proporção
         g.gridy = 0; g.gridx = 0; g.weightx = 0;
-        root.add(makeLabel("Proporção:"), g);
+        root.add(makeLabel(I18N.get("cropActionCardPanel.buildPanel.makeLabel1")), g);
 
         styleCombo();
         g.gridx = 1; g.weightx = 1; g.gridwidth = 2;
@@ -79,7 +80,7 @@ public class CropActionCardPanel extends ActionCardPanel {
 
         // Linha 1 — Região
         g.gridy = 1; g.gridx = 0; g.weightx = 0;
-        root.add(makeLabel("Região:"), g);
+        root.add(makeLabel(I18N.get("cropActionCardPanel.buildPanel.makeLabel2")), g);
 
         styleRegionLabel();
         g.gridx = 1; g.weightx = 1; g.gridwidth = 2;
@@ -181,7 +182,7 @@ public class CropActionCardPanel extends ActionCardPanel {
                     r[0]*100, r[1]*100, r[2]*100, r[3]*100));
             regionLabel.setForeground(UIConfig.success());
         } else {
-            regionLabel.setText("não definida");
+            regionLabel.setText(I18N.get("cropActionCardPanel.updateRegionLabel.regionLabel"));
             regionLabel.setForeground(UIConfig.sliderTrackColor());
         }
     }

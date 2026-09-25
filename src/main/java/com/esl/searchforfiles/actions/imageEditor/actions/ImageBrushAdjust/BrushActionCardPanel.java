@@ -4,6 +4,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageBrushAdjust;
 import com.esl.searchforfiles.actions.imageEditor.ActionCardPanel;
 import com.esl.searchforfiles.actions.imageEditor.ImageEditorFrame;
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 
 import javax.swing.*;
 import java.awt.*;
@@ -42,7 +43,7 @@ public class BrushActionCardPanel extends ActionCardPanel {
 
     private JPanel buildPanel() {
         JPanel root = new JPanel(new GridBagLayout());
-        root.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
+        root.setBorder(BorderFactory.createEmptyBorder(6, 14, 18, 10));
 
         GridBagConstraints g = new GridBagConstraints();
         g.insets  = new Insets(3, 3, 3, 3);
@@ -56,32 +57,32 @@ public class BrushActionCardPanel extends ActionCardPanel {
 
         // ── Linhas 1–4: sliders de valor ──────────────────────────
         g.gridy = 1;
-        addSliderRow(root, g, "Brilho",
+        addSliderRow(root, g, I18N.get("brushActionCardPanel.buildPanel.addSliderRow1"),
                 -100, 100, (int)(brushAction.getBrightness() * 100),
                 v -> brushAction.setBrightness(v / 100.0),
                 v -> String.format("%+.2f", v / 100.0));
 
         g.gridy = 2;
-        addSliderRow(root, g, "Contraste",
+        addSliderRow(root, g, I18N.get("brushActionCardPanel.buildPanel.addSliderRow2"),
                 0, 200, (int)(brushAction.getContrast() * 100),
                 v -> brushAction.setContrast(v / 100.0),
                 v -> String.format("%.2f", v / 100.0));
 
         g.gridy = 3;
-        addSliderRow(root, g, "Gamma",
+        addSliderRow(root, g, I18N.get("brushActionCardPanel.buildPanel.addSliderRow3"),
                 10, 300, (int)(brushAction.getGamma() * 100),
                 v -> brushAction.setGamma(v / 100.0),
                 v -> String.format("%.2f", v / 100.0));
 
         g.gridy = 4;
-        addSliderRow(root, g, "Saturação",
+        addSliderRow(root, g, I18N.get("brushActionCardPanel.buildPanel.addSliderRow4"),
                 0, 300, (int)(brushAction.getSaturation() * 100),
                 v -> brushAction.setSaturation(v / 100.0),
                 v -> String.format("%.2f", v / 100.0));
 
         // ── Linha 5: tamanho do brush ─────────────────────────────
         g.gridy = 5;
-        addSliderRow(root, g, "Tamanho",
+        addSliderRow(root, g, I18N.get("brushActionCardPanel.buildPanel.addSliderRow5"),
                 4, 200, brushAction.getBrushSize(),
                 v -> brushAction.setBrushSize(v),
                 v -> v + " px");
@@ -90,7 +91,7 @@ public class BrushActionCardPanel extends ActionCardPanel {
         g.gridy = 6; g.gridx = 0; g.weightx = 0; g.fill = GridBagConstraints.NONE;
         root.add(makeLabel(""), g);
 
-        JButton clearMaskBtn = new JButton("🗑 Limpar pintura");
+        JButton clearMaskBtn = new JButton(I18N.get("brushActionCardPanel.buildPanel.clearMaskBtn"));
         clearMaskBtn.setBackground(UIConfig.RED);
         clearMaskBtn.setForeground(Color.WHITE);
         clearMaskBtn.setFont(UIConfig.FONT_DEFAULT);
@@ -117,14 +118,15 @@ public class BrushActionCardPanel extends ActionCardPanel {
 
         record BtnDef(ImageBrushAction.BrushTarget target, String label) {}
         List<BtnDef> defs = List.of(
-                new BtnDef(ImageBrushAction.BrushTarget.BRIGHTNESS, "☀ Brilho"),
-                new BtnDef(ImageBrushAction.BrushTarget.CONTRAST,   "◑ Contraste"),
-                new BtnDef(ImageBrushAction.BrushTarget.GAMMA,      "γ Gamma"),
-                new BtnDef(ImageBrushAction.BrushTarget.SATURATION, "🎨 Saturação")
+                new BtnDef(ImageBrushAction.BrushTarget.BRIGHTNESS, I18N.get("brushActionCardPanel.buildTargetButtonsRow.ImageBrushAction.BrushTarget.BRIGHTNESS")),
+                new BtnDef(ImageBrushAction.BrushTarget.CONTRAST,   I18N.get("brushActionCardPanel.buildTargetButtonsRow.ImageBrushAction.BrushTarget.CONTRAST")),
+                new BtnDef(ImageBrushAction.BrushTarget.GAMMA,      I18N.get("brushActionCardPanel.buildTargetButtonsRow.ImageBrushAction.BrushTarget.GAMMA")),
+                new BtnDef(ImageBrushAction.BrushTarget.SATURATION, I18N.get("brushActionCardPanel.buildTargetButtonsRow.ImageBrushAction.BrushTarget.SATURATION"))
         );
 
         for (BtnDef def : defs) {
             JButton btn = new JButton(def.label());
+            btn.setSize(new Dimension(32,20));
             btn.setForeground(Color.WHITE);
             btn.setBackground(UIConfig.RED);
             btn.setFont(UIConfig.FONT_DEFAULT);
@@ -182,13 +184,14 @@ public class BrushActionCardPanel extends ActionCardPanel {
                               String name, int min, int max, int initial,
                               Consumer<Integer> onChange, IntFunction<String> formatter) {
         JLabel nameLabel = makeLabel(name);
+        nameLabel.setFont(UIConfig.FONT_DEFAULT);
         nameLabel.setPreferredSize(new Dimension(62, 16));
 
         JSlider slider = new JSlider(min, max, initial);
         slider.setFocusable(false);
 
         JLabel valueLabel = new JLabel(formatter.apply(initial));
-        valueLabel.setFont(UIConfig.FONT_SMALL);
+        valueLabel.setFont(UIConfig.FONT_DEFAULT);
         valueLabel.setPreferredSize(new Dimension(38, 16));
         valueLabel.setHorizontalAlignment(SwingConstants.RIGHT);
 

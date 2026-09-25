@@ -2,6 +2,7 @@ package com.esl.searchforfiles.ui;
 
 import com.esl.searchforfiles.configuration.UIConfig;
 import com.esl.searchforfiles.database.DatabaseManager;
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.model.FileInfo;
 import com.esl.searchforfiles.model.FileType;
 import com.esl.searchforfiles.model.PaginationInfo;
@@ -293,7 +294,7 @@ public class SearchController {
                 try {
                     System.out.println("📡 Iniciando monitoramento automático: " + path);
                     monitoringService.startMonitoring(path);
-                    currentMonitoredPath = path;
+                      currentMonitoredPath = path;
                     return true;
                 } catch (Exception e) {
                     System.err.println("❌ Erro ao iniciar monitoramento: " + e.getMessage());
@@ -378,7 +379,7 @@ public class SearchController {
     public String getMonitoringStatus() {
         if (monitoringService.isMonitoring() && currentMonitoredPath != null) {
             int dirCount = monitoringService.getMonitoredDirectories();
-            return String.format("📡 Monitorando (%d dirs)", dirCount);
+            return String.format(I18N.get("searchController.getMonitoringStatus"), dirCount);
         }
         return "";
     }
@@ -516,5 +517,9 @@ public class SearchController {
 
     public AdvancedFileSearch getSearchSystem() {
         return searchSystem;
+    }
+
+    public String getCurrentMonitoredPath() {
+        return currentMonitoredPath;
     }
 }

@@ -2,13 +2,15 @@ package com.esl.searchforfiles.actions.imageEditor;
 
 
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 import com.formdev.flatlaf.FlatClientProperties;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.Locale;
 import java.util.function.Consumer;
 
-public class ActionCardPanel extends JPanel {
+public class ActionCardPanel extends JPanel implements I18N.LanguageChangeListener{
 
     private final ImageEditAction action;
     private final JCheckBox checkBox;
@@ -60,6 +62,8 @@ public class ActionCardPanel extends JPanel {
             // Verifica se o checkbox foi selecionado ou desmarcado
             refresh();
         });
+
+        I18N.addLanguageChangeListener(this);
     }
 
     private void refresh() {
@@ -85,4 +89,9 @@ public class ActionCardPanel extends JPanel {
 
     /** Atualiza o texto resumido após mudança de parâmetros. */
     public void refreshSummary() { summaryLabel.setText(action.getSummary()); }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
+    }
 }

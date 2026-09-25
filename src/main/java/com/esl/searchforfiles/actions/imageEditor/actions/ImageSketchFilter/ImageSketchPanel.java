@@ -3,6 +3,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageSketchFilter;
 import com.esl.searchforfiles.actions.imageEditor.ActionCardPanel;
 import com.esl.searchforfiles.actions.imageEditor.ImageEditorFrame;
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 import com.formdev.flatlaf.FlatClientProperties;
 
 import javax.swing.*;
@@ -40,7 +41,6 @@ public class ImageSketchPanel extends ActionCardPanel {
 
     private JPanel buildPanel() {
         JPanel root = new JPanel(new GridBagLayout());
-     //   root.setBackground(new Color(50, 50, 50));
         root.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
 
         GridBagConstraints g = new GridBagConstraints();
@@ -51,7 +51,7 @@ public class ImageSketchPanel extends ActionCardPanel {
         // Linha 0 — Kernel
         g.gridy = 0;
         addSliderRow(root, g,
-                "Kernel:",
+                I18N.get("imageSketchPanel.addSliderRow1"),
                 1, 9, sketchAction.getKernelSize(),
                 // Slider só permite valores ímpares (1,3,5,7,9)
                 raw -> {
@@ -68,7 +68,7 @@ public class ImageSketchPanel extends ActionCardPanel {
         // Linha 1 — Iterações
         g.gridy = 1;
         addSliderRow(root, g,
-                "Iterações:",
+                I18N.get("imageSketchPanel.addSliderRow2"),
                 1, 10, sketchAction.getDilateIterations(),
                 raw -> {
                     sketchAction.setDilateIterations(raw);
@@ -84,10 +84,10 @@ public class ImageSketchPanel extends ActionCardPanel {
         g.fill    = GridBagConstraints.NONE;
         root.add(makeLabel(""), g);   // espaçador
 
-        applyBtn = new JButton("✏ Ativar sketch");
+        applyBtn = new JButton(I18N.get("imageSketchPanel.applyBtn"));
         applyBtn.setBackground(UIConfig.buttonBackgroundColor());
         applyBtn.setFont(UIConfig.FONT_DEFAULT);
-        applyBtn.setToolTipText("Aplica o filtro de desenho com os parâmetros atuais");
+        applyBtn.setToolTipText(I18N.get("imageSketchPanel.applyBtn.setToolTipText"));
         styleBtn(applyBtn, sketchAction.isEffectApplied());
 
         applyBtn.addActionListener(e -> {
@@ -147,10 +147,10 @@ public class ImageSketchPanel extends ActionCardPanel {
         btn.setForeground(Color.WHITE);
         if (active) {
             btn.setBackground(UIConfig.RED);
-            btn.setText("✏ Desativar sketch");
+            btn.setText(I18N.get("imageSketchPanel.applyBtn.alternative"));
         } else {
             btn.setBackground(UIConfig.BLUE);
-            btn.setText("✏ Ativar sketch");
+            btn.setText(I18N.get("imageSketchPanel.applyBtn"));
         }
     }
 

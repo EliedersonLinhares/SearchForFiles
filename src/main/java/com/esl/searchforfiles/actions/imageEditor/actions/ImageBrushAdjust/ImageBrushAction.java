@@ -2,6 +2,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageBrushAdjust;
 
 
 import com.esl.searchforfiles.actions.imageEditor.ImageEditAction;
+import com.esl.searchforfiles.localization.I18N;
 
 import java.awt.image.BufferedImage;
 
@@ -23,7 +24,7 @@ public class ImageBrushAction extends ImageEditAction {
     private float[][] mask  = null;   // [y][x], valores 0.0–1.0
 
     public ImageBrushAction() {
-        super("Brush de ajuste");
+        super(I18N.get("imageBrushAction.title"));
         syncParams();
     }
 

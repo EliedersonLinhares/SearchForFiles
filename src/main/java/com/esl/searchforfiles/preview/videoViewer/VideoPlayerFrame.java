@@ -24,6 +24,7 @@ public class VideoPlayerFrame extends JFrame implements I18N.LanguageChangeListe
     private final JButton btnRewind;
     private final JButton btnFastForward;
     private final JButton btnStop;
+    private final JButton btnCapture;
     private final JToggleButton btnMute;
     private final JLabel lblTime;
     private final JComboBox<String> audioTrackCombo = new JComboBox<>();
@@ -36,6 +37,7 @@ public class VideoPlayerFrame extends JFrame implements I18N.LanguageChangeListe
     private boolean videoHasFinished = false;
     private boolean sliderIsChanging = false;
     private double videoDuration = 120.0; // Fallback padrao
+    private long   currentFrameNumber = 0;
 
 
     public VideoPlayerFrame(Window owner, File videoFile) {
@@ -65,12 +67,13 @@ public class VideoPlayerFrame extends JFrame implements I18N.LanguageChangeListe
         // Painel dos Botões operacionais
         JPanel buttonPanel = new JPanel(new BorderLayout());
         JPanel leftButtonsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-//        btnPlayPause = new JButton();
         btnPlayPause  = UIConfig.makeHighlightedMediumBtn("Pause", "",135,35);
         btnRewind = new JButton("<");
         btnFastForward = new JButton(">");
         btnStop = new JButton("Stop");
         btnMute = new JToggleButton("Mute");
+        btnCapture = new JButton("Capture");
+
 
         volumeSlider = new JSlider(0, 100, 80);
         volumeSlider.setPreferredSize(new Dimension(120, 20));
@@ -89,10 +92,13 @@ public class VideoPlayerFrame extends JFrame implements I18N.LanguageChangeListe
         lblVolume.setFont(UIConfig.FONT_DEFAULT);
         lblTime.setFont(UIConfig.FONT_DEFAULT);
         audioTrackCombo.setFont(UIConfig.FONT_DEFAULT);
+
         subtitleTrackCombo.setFont(UIConfig.FONT_DEFAULT);
+
         JLabel lblAudioTrack = new JLabel("Audio:");
-        JLabel lblSubtitleTrack = new JLabel(I18N.get("videoPlayerFrame.subtitleTrackCombo.addItem"));
         lblAudioTrack.setFont(UIConfig.FONT_DEFAULT);
+
+        JLabel lblSubtitleTrack = new JLabel(I18N.get("videoPlayerFrame.subtitleTrackCombo.addItem"));
         lblSubtitleTrack.setFont(UIConfig.FONT_DEFAULT);
 
 
@@ -107,6 +113,7 @@ public class VideoPlayerFrame extends JFrame implements I18N.LanguageChangeListe
         leftButtonsPanel.add(audioTrackCombo);
         leftButtonsPanel.add(lblSubtitleTrack);
         leftButtonsPanel.add(subtitleTrackCombo);
+        leftButtonsPanel.add(btnCapture);
 
         JPanel rightInfoPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 2));
         rightInfoPanel.add(lblVideoInfo);
@@ -197,6 +204,14 @@ public class VideoPlayerFrame extends JFrame implements I18N.LanguageChangeListe
             int idealH = Math.max(350, Math.min(nativeH + 80, (int) (screenSize.height * 0.8)));
             setSize(idealW, idealH);
 
+            if(playerPanel.isAudio()) {
+                btnCapture.setVisible(false);
+                audioTrackCombo.setVisible(false);
+                subtitleTrackCombo.setVisible(false);
+                lblAudioTrack.setVisible(false);
+                lblSubtitleTrack.setVisible(false);
+            }
+
             setLocationRelativeTo(null);
             playerPanel.play();
             populateTrackCombos();
@@ -244,7 +259,7 @@ public class VideoPlayerFrame extends JFrame implements I18N.LanguageChangeListe
         });
         clickTimer.setRepeats(false); // Garante que o timer execute apenas uma vez por
 
-        // Eventos do Slider de Linha de Tempo (Seek)
+
         timeSlider.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mousePressed(java.awt.event.MouseEvent e) {
@@ -253,12 +268,18 @@ public class VideoPlayerFrame extends JFrame implements I18N.LanguageChangeListe
 
             @Override
             public void mouseReleased(java.awt.event.MouseEvent e) {
-                double ratio = timeSlider.getValue() / 1000.0;
+                double ratio         = timeSlider.getValue() / 1000.0;
                 double targetSeconds = ratio * videoDuration;
-                playerPanel.seek(targetSeconds);
+
+                // Atualiza label imediatamente para feedback visual
+                updateTimeLabel(targetSeconds);
+
+                // Seek + exibe o frame mesmo pausado
+                new Thread(() -> playerPanel.seekAndRefresh(targetSeconds),
+                        "SeekThread").start();
+
                 sliderIsChanging = false;
             }
-
         });
 
         playerPanel.addMouseListener(new java.awt.event.MouseAdapter() {
@@ -294,6 +315,7 @@ public class VideoPlayerFrame extends JFrame implements I18N.LanguageChangeListe
         // Feedback contínuo da thread de reprodução nativa para atualizar os elementos visuais
         playerPanel.setTimeUpdateCallback(currentSeconds -> {
             if (!sliderIsChanging) {
+                currentFrameNumber = (long)(currentSeconds * playerPanel.getFrameRate());
                 int sliderValue = (int) ((currentSeconds / videoDuration) * 1000.0);
                 timeSlider.setValue(sliderValue);
                 updateTimeLabel(currentSeconds);
@@ -318,6 +340,10 @@ public class VideoPlayerFrame extends JFrame implements I18N.LanguageChangeListe
             int idx = subtitleTrackCombo.getSelectedIndex() - 1;
             System.out.println("[UI] Selecionando legenda idx=" + idx);
             playerPanel.setSubtitleTrack(idx);
+        });
+
+        btnCapture.addActionListener(e -> {
+           playerPanel.captureFrame(currentVideoFile.getAbsolutePath(),currentFrameNumber);
         });
 
     }
@@ -465,26 +491,19 @@ public class VideoPlayerFrame extends JFrame implements I18N.LanguageChangeListe
         isFullscreen = false;
     }
 
-    /**
-     * Avança ou retrocede o vídeo em uma quantidade fixa de segundos de forma segura.
-     */
     private void stepSeconds(double delta) {
-        // Bloqueia a ação se o controle do slider principal estiver ativo manualmente
         if (sliderIsChanging) return;
 
-        // Obtém o progresso atual do painel de vídeo
-        double currentPos = playerPanel.getCurrentSeconds(); // Certifique-se de ter esse getter no VideoPreviewPanel
-        double targetPos = Math.max(0.0, Math.min(videoDuration, currentPos + delta));
+        double currentPos  = playerPanel.getCurrentSeconds();
+        double targetPos   = Math.max(0.0, Math.min(videoDuration, currentPos + delta));
 
-        // Atualiza imediatamente o slider visual para dar resposta instantânea ao usuário
-        int sliderValue = (int) ((targetPos / videoDuration) * 1000.0);
+        int sliderValue = (int)((targetPos / videoDuration) * 1000.0);
         timeSlider.setValue(sliderValue);
         updateTimeLabel(targetPos);
 
-        // Executa o processo de busca pesado em segundo plano para não congelar o Swing
-        new Thread(() -> {
-            playerPanel.seek(targetPos);
-        }).start();
+        // Seek + atualiza frame mesmo pausado
+        new Thread(() -> playerPanel.seekAndRefresh(targetPos),
+                "SeekThread").start();
     }
 
     @Override

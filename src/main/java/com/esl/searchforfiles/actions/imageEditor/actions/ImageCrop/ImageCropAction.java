@@ -2,6 +2,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageCrop;
 
 
 import com.esl.searchforfiles.actions.imageEditor.ImageEditAction;
+import com.esl.searchforfiles.localization.I18N;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -9,13 +10,13 @@ import java.awt.image.BufferedImage;
 public class ImageCropAction extends ImageEditAction {
 
     public enum AspectRatioPreset {
-        FREE      ("Livre",        0,  0),
-        SQUARE    ("1:1 Quadrado", 1,  1),
+        FREE      (I18N.get("imageCropAction.enum.AspectRatioPreset.FREE"),        0,  0),
+        SQUARE    (I18N.get("imageCropAction.enum.AspectRatioPreset.SQUARE"), 1,  1),
         RATIO_4_3 ("4:3",          4,  3),
         RATIO_16_9("16:9",        16,  9),
         RATIO_3_2 ("3:2",          3,  2),
-        RATIO_2_3 ("2:3 Retrato",  2,  3),
-        RATIO_9_16("9:16 Retrato", 9, 16);
+        RATIO_2_3 (I18N.get("imageCropAction.enum.AspectRatioPreset.RATIO_2_3"),  2,  3),
+        RATIO_9_16(I18N.get("imageCropAction.enum.AspectRatioPreset.RATIO_9_16"), 9, 16);
 
         public final String label;
         public final double ratioW, ratioH;
@@ -39,7 +40,7 @@ public class ImageCropAction extends ImageEditAction {
     private AspectRatioPreset aspectPreset = AspectRatioPreset.FREE;
 
     public ImageCropAction() {
-        super("Crop");
+        super(I18N.get("imageCropAction.title"));
     }
 
     // ── Proporção ─────────────────────────────────────────────────

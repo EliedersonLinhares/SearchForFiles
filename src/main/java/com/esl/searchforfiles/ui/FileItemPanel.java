@@ -554,7 +554,7 @@ public class FileItemPanel extends JPanel {
             return gifPane;
         }else if (isImage(fileToDisplay)) {
             loadThumbnailFit(fileToDisplay, boxSize, iconLabel);
-        } else if (isVideo(fileToDisplay)) {
+        } else if (isVideo(fileToDisplay) ) {
             loadVideoThumbnailFit(fileToDisplay, boxSize, iconLabel);
         } else if (isPdf(fileToDisplay)) {
             loadPdfThumbnailFit(fileToDisplay, boxSize, iconLabel);
@@ -693,7 +693,6 @@ public class FileItemPanel extends JPanel {
 
     private void loadVideoThumbnailFit(File file, int boxSize, JLabel target) {
         String key = "vidfit_" + file.getAbsolutePath() + "_" + boxSize;
-       // System.out.println("Entrou no loadVideoThumbnailFit");
 
         // 1. Cache em memória — retorno imediato
         ImageIcon cached = ICON_CACHE.get(key);

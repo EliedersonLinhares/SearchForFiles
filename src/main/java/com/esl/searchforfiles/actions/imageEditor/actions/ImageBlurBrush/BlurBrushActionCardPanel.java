@@ -4,6 +4,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageBlurBrush;
 import com.esl.searchforfiles.actions.imageEditor.ActionCardPanel;
 import com.esl.searchforfiles.actions.imageEditor.ImageEditorFrame;
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 import com.formdev.flatlaf.FlatClientProperties;
 
 import javax.swing.*;
@@ -53,7 +54,7 @@ public class BlurBrushActionCardPanel extends ActionCardPanel {
 
         // ── Linha 0: tipo de brush ────────────────────────────────
         g.gridy = 0; g.gridx = 0; g.weightx = 0; g.fill = GridBagConstraints.NONE;
-        root.add(makeLabel("Tipo:"), g);
+        root.add(makeLabel(I18N.get("blurBrushActionCardPanel.buildPanel.label")), g);
 
         g.gridx = 1; g.weightx = 1; g.gridwidth = 2; g.fill = GridBagConstraints.HORIZONTAL;
         root.add(buildTypeRow(), g);
@@ -61,14 +62,14 @@ public class BlurBrushActionCardPanel extends ActionCardPanel {
 
         // ── Linha 1: raio do blur ─────────────────────────────────
         g.gridy = 1;
-        addSliderRow(root, g, "Blur:",
+        addSliderRow(root, g, I18N.get("blurBrushActionCardPanel.buildPanel.addSliderRow1"),
                 1, 20, brushAction.getBlurRadius(),
                 brushAction::setBlurRadius,
                 v -> v + " px");
 
         // ── Linha 2: tamanho do brush ─────────────────────────────
         g.gridy = 2;
-        addSliderRow(root, g, "Tamanho:",
+        addSliderRow(root, g, I18N.get("blurBrushActionCardPanel.buildPanel.addSliderRow2"),
                 2, 200, brushAction.getBrushSize(),
                 brushAction::setBrushSize,
                 v -> v + " px");
@@ -77,10 +78,9 @@ public class BlurBrushActionCardPanel extends ActionCardPanel {
         g.gridy = 3; g.gridx = 0; g.weightx = 0; g.fill = GridBagConstraints.NONE;
         root.add(makeLabel(""), g);
 
-       paintBtn = new JButton("✏ Pintar");
+       paintBtn = new JButton(I18N.get("blurBrushActionCardPanel.buildPanel.paintBtn"));
        paintBtn.setBackground(new Color(80, 130, 210));
        paintBtn.setForeground(Color.white);
-      //  styleBtn(paintBtn, new Color(50, 90, 150), new Color(80, 130, 210));
         makeTextBtn(paintBtn,
                 "Slider.trackColor",
                 "Slider.trackColor");
@@ -90,10 +90,9 @@ public class BlurBrushActionCardPanel extends ActionCardPanel {
         g.gridx = 1; g.weightx = 1; g.fill = GridBagConstraints.HORIZONTAL;
         root.add(paintBtn, g);
 
-        JButton clearBtn = new JButton("🗑 Limpar");
+        JButton clearBtn = new JButton(I18N.get("blurBrushActionCardPanel.buildPanel.clearBtn"));
         clearBtn.setForeground(Color.white);
         clearBtn.setBackground(UIConfig.RED);
-       // styleBtn(clearBtn, new Color(80, 50, 50), new Color(140, 70, 70));
         makeTextBtn(clearBtn,
                 "Slider.trackColor",
                 "Slider.trackColor");
@@ -115,8 +114,8 @@ public class BlurBrushActionCardPanel extends ActionCardPanel {
 
     private JPanel buildTypeRow() {
         JPanel row = new JPanel(new GridLayout(1, 2, 4, 0));
-        solidBtn = new JToggleButton("● Sólido");
-        softBtn  = new JToggleButton("◉ Suave");
+        solidBtn = new JToggleButton(I18N.get("blurBrushActionCardPanel.buildTypeRow.solidBtn"));
+        softBtn  = new JToggleButton(I18N.get("blurBrushActionCardPanel.buildTypeRow.softBtn"));
         styleToggle(solidBtn); styleToggle(softBtn);
 
         boolean isSoft = brushAction.getBrushType() == ImageBlurBrushAction.BrushType.SOFT;
@@ -142,8 +141,8 @@ public class BlurBrushActionCardPanel extends ActionCardPanel {
     private void updateTypeStyles() {
         applyToggleStyle(solidBtn, solidBtn.isSelected());
         applyToggleStyle(softBtn,  softBtn .isSelected());
-        solidBtn.setText( solidBtn.isSelected() ? "> ● Sólido" : "● Sólido");
-        softBtn.setText( softBtn.isSelected() ? "> ◉ Suave" : "◉ Suave");
+        solidBtn.setText( solidBtn.isSelected() ? I18N.get("blurBrushActionCardPanel.buildTypeRow.solidBtn.isSelected") : I18N.get("blurBrushActionCardPanel.buildTypeRow.solidBtn"));
+        softBtn.setText( softBtn.isSelected() ? I18N.get("blurBrushActionCardPanel.buildTypeRow.softBtn.isSelected") : I18N.get("blurBrushActionCardPanel.buildTypeRow.softBtn"));
     }
 
     private static void applyToggleStyle(JToggleButton btn, boolean active) {
@@ -176,7 +175,7 @@ public class BlurBrushActionCardPanel extends ActionCardPanel {
 
     private void setPainting(boolean active) {
         painting = active;
-        paintBtn.setText(active ? "⏹ Parar" : "✏ Pintar");
+        paintBtn.setText(active ? I18N.get("blurBrushActionCardPanel.setPainting.paintBtn.isActive") : I18N.get("blurBrushActionCardPanel.buildPanel.paintBtn"));
         paintBtn.setBackground(active ? UIConfig.RED: UIConfig.BLUE);
     }
 

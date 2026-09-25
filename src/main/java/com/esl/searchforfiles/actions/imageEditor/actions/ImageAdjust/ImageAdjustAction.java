@@ -2,6 +2,7 @@ package com.esl.searchforfiles.actions.imageEditor.actions.ImageAdjust;
 
 
 import com.esl.searchforfiles.actions.imageEditor.ImageEditAction;
+import com.esl.searchforfiles.localization.I18N;
 
 import java.awt.image.BufferedImage;
 
@@ -19,7 +20,7 @@ public class ImageAdjustAction extends ImageEditAction {
     private double saturation  = 1.0;   //  0.0 a  3.0
 
     public ImageAdjustAction() {
-        super("Ajuste de imagem");
+        super(I18N.get("imageAdjustAction.title"));
     }
 
     // ── Getters / Setters ──────────────────────────────────────────
