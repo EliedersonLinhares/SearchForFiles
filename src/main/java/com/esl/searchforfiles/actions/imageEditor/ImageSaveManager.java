@@ -1,5 +1,6 @@
 package com.esl.searchforfiles.actions.imageEditor;
 
+import com.esl.searchforfiles.actions.imageEditor.actions.ImageQuality.ImageQualityAction;
 import com.esl.searchforfiles.localization.I18N;
 
 import javax.imageio.ImageIO;
@@ -18,14 +19,16 @@ public class ImageSaveManager implements I18N.LanguageChangeListener {
 
     private final Component parent;
     private File lastDirectory = null;
+    private java.util.function.Supplier<List<ActionCardPanel>> actionCardsSupplier;
 
 
-    public ImageSaveManager(Component parent) {
 
-        this.parent = parent;
+    public ImageSaveManager(Component parent,
+                            java.util.function.Supplier<List<ActionCardPanel>> actionCardsSupplier) {
+        this.parent               = parent;
+        this.actionCardsSupplier  = actionCardsSupplier;
         I18N.addLanguageChangeListener(this);
     }
-
     // ── API pública ────────────────────────────────────────────────
 
     /**
@@ -186,11 +189,26 @@ public class ImageSaveManager implements I18N.LanguageChangeListener {
                 for (int i = 0; i < total; i++) {
                     SaveTarget t = targets.get(i);
                     try {
+//                        BufferedImage result = actions.apply(images.get(t.imageIndex()));
+//                        result = prepareForFormat(result, t.format());
+//                        if (!ImageIO.write(result, t.format(), t.file()))
+//                            throw new IOException(I18N.get("imageSaveManager.writeBatch.result.IOException") + t.format());
+//                        savedFiles.add(t.file()); // ← registra somente os bem-sucedidos
                         BufferedImage result = actions.apply(images.get(t.imageIndex()));
-                        result = prepareForFormat(result, t.format());
-                        if (!ImageIO.write(result, t.format(), t.file()))
-                            throw new IOException(I18N.get("imageSaveManager.writeBatch.result.IOException") + t.format());
-                        savedFiles.add(t.file()); // ← registra somente os bem-sucedidos
+                        // PNG com qualidade configurada: grava os bytes diretamente,
+// ignorando o ImageIO que usaria nível zlib padrão (6) sem considerar
+// a configuração do usuário.
+                        if (t.format().equals("png") && hasPngQualityAction()) {
+                            ImageQualityAction qa = getPngQualityAction();
+                            if (!qa.writePngToFile(result, t.file()))
+                                throw new IOException("Erro ao escrever PNG com compressão personalizada.");
+                        } else {
+                            result = prepareForFormat(result, t.format());
+                            if (!ImageIO.write(result, t.format(), t.file()))
+                                throw new IOException(I18N.get("imageSaveManager.writeBatch.result.IOException") + t.format());
+                        }
+                        savedFiles.add(t.file());
+
                     } catch (Exception ex) {
                         errors.add(t.file().getName() + ": " + ex.getMessage());
                     }
@@ -226,6 +244,32 @@ public class ImageSaveManager implements I18N.LanguageChangeListener {
             }
         }.execute();
     }
+
+    private boolean hasPngQualityAction() {
+        if (actionCardsSupplier == null) return false;
+        return actionCardsSupplier.get().stream()
+                .map(ActionCardPanel::getAction)
+                .filter(a -> a instanceof ImageQualityAction && a.isEnabled())
+                .map(a -> (ImageQualityAction) a)
+                .anyMatch(a -> a.getSourceFormat() == ImageQualityAction.SourceFormat.PNG
+                        && a.hasEffect());
+    }
+
+    /**
+     * Retorna a primeira ImageQualityAction PNG ativa encontrada.
+     * Só chame após hasPngQualityAction() retornar true.
+     */
+    private ImageQualityAction getPngQualityAction() {
+        return actionCardsSupplier.get().stream()
+                .map(ActionCardPanel::getAction)
+                .filter(a -> a instanceof ImageQualityAction && a.isEnabled())
+                .map(a -> (ImageQualityAction) a)
+                .filter(a -> a.getSourceFormat() == ImageQualityAction.SourceFormat.PNG
+                        && a.hasEffect())
+                .findFirst()
+                .orElseThrow();
+    }
+
 
     // ── Helpers ────────────────────────────────────────────────────
 

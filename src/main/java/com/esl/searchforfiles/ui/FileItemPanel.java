@@ -205,8 +205,14 @@ public class FileItemPanel extends JPanel {
                     updateVisual(); // reaplica o estado visual atual com as novas cores
                 })
         );
+        setFocusable(true);
 
-
+        this.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                requestFocusInWindow();
+            }
+        });
     }
 
     public static boolean isShowRatingOverlay() {

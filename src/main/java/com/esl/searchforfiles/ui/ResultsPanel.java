@@ -78,6 +78,7 @@ public class ResultsPanel extends JPanel implements I18N.LanguageChangeListener{
         setBorder(BorderFactory.createTitledBorder(I18N.get("resultsPanel.title") ));
         titledBorder = (TitledBorder) this.getBorder();
 
+
         // 1. Cria o painel organizador do topo empilhado verticalmente (Y_AXIS)
         topHeaderPanel = new JPanel();
         topHeaderPanel.setLayout(new BoxLayout(topHeaderPanel, BoxLayout.Y_AXIS));

@@ -50,7 +50,8 @@ public class ImageEditorFrame extends JFrame implements I18N.LanguageChangeListe
     private final List<BufferedImage> previews = new ArrayList<>();  // proxies reduzidos
 
     private final List<ActionCardPanel> actionCards = new ArrayList<>();
-    private final ImageSaveManager saveManager = new ImageSaveManager(this);
+    private final ImageSaveManager saveManager = new ImageSaveManager(this, () -> actionCards);
+
     private final Set<File> editedFiles = new LinkedHashSet<>();
 
     private SwingWorker<BufferedImage, Void> previewWorker;
@@ -363,8 +364,26 @@ public class ImageEditorFrame extends JFrame implements I18N.LanguageChangeListe
         SwingUtilities.invokeLater(() -> {
             recalcFitScale(preview);
             updateZoomLabel();
+            notifyQualityCards(index);
             requestPreviewRefresh();
         });
+    }
+
+    // ── 5. Novo método notifyQualityCards() ──────────────────────────
+    /**
+     * Ao navegar entre imagens, detecta o formato do arquivo atual
+     * e atualiza todos os cards de qualidade presentes na lista,
+     * trocando o slider exibido (JPEG ↔ PNG) automaticamente.
+     */
+    private void notifyQualityCards(int index) {
+        File file = imageFiles.get(index);
+        for (ActionCardPanel card : actionCards) {
+            if (card instanceof QualityActionCardPanel qCard) {
+                ImageQualityAction action = (ImageQualityAction) qCard.getAction();
+                action.detectFormat(file);
+                qCard.updateForFormat(action.getSourceFormat());
+            }
+        }
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -634,16 +653,34 @@ public class ImageEditorFrame extends JFrame implements I18N.LanguageChangeListe
         registerCard(card);
     }
 
+//    private void addImageQualityAction() {
+//        // Só uma instância faz sentido — duas compressões em série
+//        // degradariam a imagem de forma não intuitiva para o usuário
+//        if (actionCards.stream().anyMatch(c -> c.getAction() instanceof ImageQualityAction)) return;
+//
+//        ImageQualityAction action = new ImageQualityAction();
+//        QualityActionCardPanel card = new QualityActionCardPanel(
+//                action, this, this::removeAction);
+//        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+//        card.setOnToggle(this::requestPreviewRefresh);
+//        registerCard(card);
+//    }
+
+
+    // ── 1. addImageQualityAction() ────────────────────────────────────
     private void addImageQualityAction() {
-        // Só uma instância faz sentido — duas compressões em série
-        // degradariam a imagem de forma não intuitiva para o usuário
         if (actionCards.stream().anyMatch(c -> c.getAction() instanceof ImageQualityAction)) return;
 
-        ImageQualityAction action = new ImageQualityAction();
-        QualityActionCardPanel card = new QualityActionCardPanel(
+        ImageQualityAction     action = new ImageQualityAction();
+        QualityActionCardPanel card   = new QualityActionCardPanel(
                 action, this, this::removeAction);
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.setOnToggle(this::requestPreviewRefresh);
+
+        // Detecta o formato da imagem atual logo ao adicionar
+        action.detectFormat(imageFiles.get(currentIndex));
+        card.updateForFormat(action.getSourceFormat());
+
         registerCard(card);
     }
 
@@ -889,13 +926,25 @@ public class ImageEditorFrame extends JFrame implements I18N.LanguageChangeListe
                     card.setOnToggle(this::requestPreviewRefresh);
                     registerCard(card);
                 }
+//                case ImageQualityAction q -> {
+//                    QualityActionCardPanel card = new QualityActionCardPanel(
+//                            q, this, this::removeAction);
+//                    card.setAlignmentX(Component.LEFT_ALIGNMENT);
+//                    card.setOnToggle(this::requestPreviewRefresh);
+//                    registerCard(card);
+//                }
+
                 case ImageQualityAction q -> {
                     QualityActionCardPanel card = new QualityActionCardPanel(
                             q, this, this::removeAction);
                     card.setAlignmentX(Component.LEFT_ALIGNMENT);
                     card.setOnToggle(this::requestPreviewRefresh);
+                    // Detecta o formato da imagem atual ao recarregar o preset
+                    q.detectFormat(imageFiles.get(currentIndex));
+                    card.updateForFormat(q.getSourceFormat());
                     registerCard(card);
                 }
+
 
                 default -> { /* tipo desconhecido — ignora */ }
             }

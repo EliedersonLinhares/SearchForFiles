@@ -1,5 +1,6 @@
 package com.esl.searchforfiles.actions.compressFile;
 
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.model.FileInfo;
 
 import javax.swing.table.AbstractTableModel;
@@ -18,10 +19,10 @@ public class ZipTableModel
     }
     private static final String[] COLUMNS = {
             "",
-            "Nome",
-            "Tamanho",
-            "Caminho",
-            "Status"
+            I18N.get("zipTableModel.COLUMNS.name"),
+            I18N.get("zipTableModel.COLUMNS.size"),
+            I18N.get("zipTableModel.COLUMNS.path"),
+            I18N.get("zipTableModel.COLUMNS.status")
     };
 
     private final List<FileInfo> items;
@@ -79,11 +80,11 @@ public class ZipTableModel
     private String getStatusText(
             Status status) {
         return switch (status) {
-            case WAITING -> "Aguardando";
-            case PROCESSING -> "Compactando...";
-            case SUCCESS -> "Concluído";
-            case ERROR -> "Erro";
-            case SKIPPED -> "Ignorado";
+            case WAITING -> I18N.get("zipManager.StatusCellRenderer.status.WAITING");
+            case PROCESSING -> I18N.get("zipManager.StatusCellRenderer.status.PROCESSING");
+            case SUCCESS -> I18N.get("zipManager.StatusCellRenderer.status.SUCCESS");
+            case ERROR -> I18N.get("zipManager.StatusCellRenderer.status.ERROR");
+            case SKIPPED -> I18N.get("zipManager.StatusCellRenderer.status.SKIPPED");
         };
     }
 

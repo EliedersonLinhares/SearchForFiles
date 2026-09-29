@@ -1,6 +1,7 @@
 package com.esl.searchforfiles.actions.compressFile;
 
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.model.FileInfo;
 import com.esl.searchforfiles.ui.ResultsPanel;
 import net.lingala.zip4j.model.enums.CompressionLevel;
@@ -15,11 +16,12 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
 
-public class ZipManager extends JFrame {
+public class ZipManager extends JFrame implements I18N.LanguageChangeListener{
 
     private final List<FileInfo> items;
     private final ZipTableModel tableModel;
@@ -57,7 +59,7 @@ public class ZipManager extends JFrame {
 
     public ZipManager(Window owner, List<FileInfo> items, ResultsPanel resultsPanel) {
 
-        super("Compactar — " + (items != null ? items.size() : 0) + " item(s)");
+        super(I18N.get("zipManager.title") + (items != null ? items.size() : 0) + " item(s)");
 
         this.items = items != null ? List.copyOf(items) : List.of();
         this.resultsPanel = resultsPanel;
@@ -71,6 +73,7 @@ public class ZipManager extends JFrame {
         buildUI();
 
         setVisible(true);
+        I18N.addLanguageChangeListener(this);
     }
 
     private void configureWindow(Window owner) {
@@ -126,18 +129,18 @@ public class ZipManager extends JFrame {
         add(buildBottomPanel(), BorderLayout.SOUTH);
     }
 
-    private String nomeDoArquivo(){
-        String nomeDoArquivo = "arquivo.zip";
+    private String nameOffile(){
+        String nameOfFile = I18N.get("zipManager.string.nomeDoArquivo");
 
         // 1. Obtém a data e hora atual do sistema
-        LocalDateTime agora = LocalDateTime.now();
+        LocalDateTime today = LocalDateTime.now();
 
         // 2. Define o formato: dd-MM-yyyy para data e HH:mm para hora (24h)
-        DateTimeFormatter formatador = DateTimeFormatter.ofPattern("dd-MM-yyyy - HH:mm");
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy - HH-mm");
 
         // 3. Formata a data atual e junta com o nome
-        String dataHoraFormatada = agora.format(formatador);
-        return nomeDoArquivo + " - " + dataHoraFormatada + ".zip";
+        String dateFormatted= today.format(formatter);
+        return nameOfFile + " - " + dateFormatted + ".zip";
     }
 
     private JPanel buildTopPanel() {
@@ -145,24 +148,24 @@ public class ZipManager extends JFrame {
 
         main.setBorder(BorderFactory.createEmptyBorder(10, 10, 5, 10));
         JPanel namePanel = new JPanel(new BorderLayout(5, 0));
-        String name = nomeDoArquivo();
-        JLabel nameLabel = new JLabel("Nome do ZIP:");
+        JLabel nameLabel = new JLabel(I18N.get("zipManager.nameLabel"));
         nameLabel.setFont(UIConfig.FONT_DEFAULT);
         namePanel.add(nameLabel, BorderLayout.WEST);
-        zipNameField = new JTextField("arquivo.zip");
+        zipNameField = new JTextField();
+        zipNameField.setText(nameOffile());
         zipNameField.setFont(UIConfig.FONT_DEFAULT);
 
         namePanel.add(zipNameField, BorderLayout.CENTER);
 
         JButton destinationButton = new JButton();
-        buttonConfiguration(destinationButton,120,UIConfig.FONT_DEFAULT_BOLD, "Destino...");
+        buttonConfiguration(destinationButton,120,UIConfig.FONT_DEFAULT_BOLD, I18N.get("zipManager.destinationButton"));
         destinationButton.addActionListener(e -> chooseDestination());
 
         namePanel.add(destinationButton, BorderLayout.EAST);
         main.add(namePanel, BorderLayout.NORTH);
 
         JPanel options = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
-        JLabel compressionLabel = new JLabel("Compressão");
+        JLabel compressionLabel = new JLabel(I18N.get("zipManager.compressionLabel"));
         compressionLabel.setFont(UIConfig.FONT_DEFAULT);
         options.add(compressionLabel);
 
@@ -171,17 +174,17 @@ public class ZipManager extends JFrame {
         compressionCombo.setSelectedItem(CompressionOption.NORMAL);
         options.add(compressionCombo);
 
-        smartStoreCheck = new JCheckBox("Otimizar arquivos já comprimidos");
+        smartStoreCheck = new JCheckBox(I18N.get("zipManager.smartStoreCheck"));
         smartStoreCheck.setFont(UIConfig.FONT_DEFAULT);
         smartStoreCheck.setSelected(true);
         options.add(smartStoreCheck);
 
-        preserveDirectoriesCheck = new JCheckBox("Preservar estrutura de pastas");
+        preserveDirectoriesCheck = new JCheckBox(I18N.get("zipManager.preserveDirectoriesCheck"));
         preserveDirectoriesCheck.setFont(UIConfig.FONT_DEFAULT);
         preserveDirectoriesCheck.setSelected(true);
         options.add(preserveDirectoriesCheck);
 
-        passwordCheck = new JCheckBox("Senha AES-256");
+        passwordCheck = new JCheckBox(I18N.get("zipManager.passwordCheck"));
         passwordCheck.setFont(UIConfig.FONT_DEFAULT);
         options.add(passwordCheck);
 
@@ -192,7 +195,7 @@ public class ZipManager extends JFrame {
         passwordCheck.addActionListener(e -> passwordField.setEnabled(passwordCheck.isSelected()));
         options.add(passwordField);
 
-        splitCheck = new JCheckBox("Dividir em partes");
+        splitCheck = new JCheckBox(I18N.get("zipManager.splitCheck"));
         splitCheck.setFont(UIConfig.FONT_DEFAULT);
 
         splitSizeCombo = new JComboBox<>(SplitSizeOption.values());
@@ -200,12 +203,12 @@ public class ZipManager extends JFrame {
         splitSizeCombo.setSelectedItem(SplitSizeOption.MB_200);
         splitSizeCombo.setEnabled(false);
 
-        perTypeOptimizationCheck = new JCheckBox("Otimizar nível por tipo de arquivo");
+        perTypeOptimizationCheck = new JCheckBox(I18N.get("zipManager.perTypeOptimizationCheck"));
         perTypeOptimizationCheck.setFont(UIConfig.FONT_DEFAULT);
 
         commentField = new JTextField(16);
         commentField.setFont(UIConfig.FONT_DEFAULT);
-        commentField.setToolTipText("Comentário salvo dentro do arquivo ZIP (opcional)");
+        commentField.setToolTipText(I18N.get("zipManager.commentField.setToolTipText"));
 
         splitCheck.addActionListener(e -> {
             boolean split = splitCheck.isSelected();
@@ -218,7 +221,7 @@ public class ZipManager extends JFrame {
             preserveDirectoriesCheck.setEnabled(!split);
             if (split) {
                 preserveDirectoriesCheck.setSelected(true);
-                String tip = "Não configurável em modo dividido (limitação da API de split do Zip4j).";
+                String tip = I18N.get("zipManager.String.tip");
                 preserveDirectoriesCheck.setToolTipText(tip);
                 smartStoreCheck.setToolTipText(tip);
                 perTypeOptimizationCheck.setToolTipText(tip);
@@ -233,7 +236,7 @@ public class ZipManager extends JFrame {
         options.add(splitSizeCombo);
         options.add(perTypeOptimizationCheck);
 
-        JLabel commentLabel = new JLabel("Comentário:");
+        JLabel commentLabel = new JLabel(I18N.get("zipManager.commentLabel"));
         commentLabel.setFont(UIConfig.FONT_DEFAULT);
         options.add(commentLabel);
         options.add(commentField);
@@ -310,17 +313,17 @@ public class ZipManager extends JFrame {
 
         JPanel info = new JPanel(new GridLayout(5, 1, 0, 2));
 
-        statusLabel = new JLabel("Pronto.");
+        statusLabel = new JLabel(I18N.get("zipManager.statusLabel"));
         statusLabel.setFont(UIConfig.FONT_DEFAULT);
-        currentFileLabel = new JLabel("Arquivo: —");
+        currentFileLabel = new JLabel(I18N.get("zipManager.currentFileLabel"));
         currentFileLabel.setFont(UIConfig.FONT_DEFAULT);
-        speedLabel = new JLabel("Velocidade: —");
+        speedLabel = new JLabel(I18N.get("zipManager.speedLabel"));
         speedLabel.setFont(UIConfig.FONT_DEFAULT);
-        remainingLabel = new JLabel("Tempo restante: —");
+        remainingLabel = new JLabel(I18N.get("zipManager.remainingLabel"));
         remainingLabel.setFont(UIConfig.FONT_DEFAULT);
-        sizeLabel = new JLabel("Tamanho: —");
+        sizeLabel = new JLabel(I18N.get("zipManager.sizeLabel"));
         sizeLabel.setFont(UIConfig.FONT_DEFAULT);
-        filesLabel = new JLabel("Arquivos: —");
+        filesLabel = new JLabel(I18N.get("zipManager.filesLabel"));
         filesLabel.setFont(UIConfig.FONT_DEFAULT);
 
         info.add(statusLabel);
@@ -340,17 +343,16 @@ public class ZipManager extends JFrame {
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         zipButton = new JButton();
-      //  buttonConfiguration(zipButton,150,UIConfig.FONT_DEFAULT_BOLD, "✅ Compactar");
-        zipButton =UIConfig.makeHighlightedMediumBtn("✅ Compactar", "Compacter Arquivos",135,35);
+        zipButton =UIConfig.makeHighlightedMediumBtn(I18N.get("zipManager.zipButton"), I18N.get("zipManager.zipButton.setToolTipText"),135,35);
 
         zipButton.addActionListener(e -> startCompression());
         cancelButton = new JButton();
-        buttonConfiguration(cancelButton,100,UIConfig.FONT_DEFAULT, "Cancelar");
+        buttonConfiguration(cancelButton,100,UIConfig.FONT_DEFAULT, I18N.get("zipManager.cancelButton"));
         cancelButton.setEnabled(false);
         cancelButton.addActionListener(e -> cancelCompression());
 
         closeButton = new JButton();
-        buttonConfiguration(closeButton,100,UIConfig.FONT_DEFAULT, "Fechar");
+        buttonConfiguration(closeButton,100,UIConfig.FONT_DEFAULT, I18N.get("zipManager.closeButton"));
         closeButton.addActionListener(e -> closeManager());
 
         buttons.add(zipButton);
@@ -367,7 +369,7 @@ public class ZipManager extends JFrame {
     private void chooseDestination() {
 
         JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Escolher pasta de destino");
+        chooser.setDialogTitle(I18N.get("zipManager.chooser.setDialogTitle"));
         chooser.setCurrentDirectory(destinationDirectory);
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
 
@@ -375,7 +377,7 @@ public class ZipManager extends JFrame {
 
         if (result == JFileChooser.APPROVE_OPTION) {
             destinationDirectory = chooser.getSelectedFile();
-            statusLabel.setText("Destino: " + destinationDirectory.getAbsolutePath());
+            statusLabel.setText(I18N.get("zipManager.statusLabel.setText") + destinationDirectory.getAbsolutePath());
         }
     }
 
@@ -397,7 +399,7 @@ public class ZipManager extends JFrame {
         String zipName = zipNameField.getText().trim();
 
         if (zipName.isBlank()) {
-            showWarning("Informe o nome do arquivo ZIP.");
+            showWarning(I18N.get("zipManager.showWarning"));
             return;
         }
         if (!zipName.toLowerCase().endsWith(".zip")) {
@@ -416,8 +418,8 @@ public class ZipManager extends JFrame {
         File destination = new File(destinationDirectory, zipName);
 
         if (destination.exists()) {
-            int answer = JOptionPane.showConfirmDialog(this, "O arquivo já existe:\n\n" +
-                            destination.getAbsolutePath() + "\n\n" + "Deseja substituir?", "Arquivo existente",
+            int answer = JOptionPane.showConfirmDialog(this, I18N.get("zipManager.answer.showConfirmDialog1") +
+                            destination.getAbsolutePath() + "\n\n" + I18N.get("zipManager.answer.showConfirmDialog2"), I18N.get("zipManager.answer.showConfirmDialog.title"),
                     JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (answer != JOptionPane.YES_OPTION) {
                 return;
@@ -426,7 +428,7 @@ public class ZipManager extends JFrame {
 
         char[] password = passwordCheck.isSelected() ? passwordField.getPassword() : null;
         if (passwordCheck.isSelected() && (password == null || password.length == 0)) {
-            showWarning("Informe uma senha.");
+            showWarning(I18N.get("zipManager.passwordCheck.isSelected"));
             return;
         }
 
@@ -445,7 +447,7 @@ public class ZipManager extends JFrame {
 
         boolean preserveDirectories = preserveDirectoriesCheck.isSelected();
 
-        statusLabel.setText("Calculando estimativa...");
+        statusLabel.setText(I18N.get("zipManager.statusLabel.setText2"));
         zipButton.setEnabled(false);
 
         new SwingWorker<ZipCompressionService.EstimateResult, Void>() {
@@ -459,19 +461,19 @@ public class ZipManager extends JFrame {
                 try {
                     ZipCompressionService.EstimateResult est = get();
                     if (!confirmEstimateAndSpace(est, destination)) {
-                        statusLabel.setText("Pronto.");
+                        statusLabel.setText(I18N.get("zipManager.statusLabel"));
                         return;
                     }
                     tableModel.resetStatuses();
                     progressBar.setValue(0);
                     progressBar.setString("0%");
-                    statusLabel.setText("Preparando compactação...");
+                    statusLabel.setText(I18N.get("zipManager.statusLabel.setText3"));
                     operationRunning = true;
                     setControls(true);
                     executeCompression(destination, profile, preserveDirectories);
                 } catch (Exception e) {
-                    statusLabel.setText("Pronto.");
-                    showWarning("Não foi possível estimar o tamanho: " + e.getMessage());
+                    statusLabel.setText(I18N.get("zipManager.statusLabel"));
+                    showWarning(I18N.get("zipManager..statusLabel.showWarning") + e.getMessage());
                 }
             }
         }.execute();
@@ -487,14 +489,14 @@ public class ZipManager extends JFrame {
 
         double savedPct = est.estimatedSavedRatio() * 100;
         String message = String.format(
-                "Tamanho original: %s%nTamanho estimado após compactação: %s (aprox. %.0f%% de redução)%n%n" +
-                        "Esta é uma estimativa aproximada; o resultado real pode variar conforme o conteúdo dos arquivos.%n%n" +
-                        "Continuar?",
+                I18N.get("zipManager.String.message1") +
+                        I18N.get("zipManager.String.message2") +
+                        I18N.get("zipManager.String.message3"),
                 ByteFormatter.format(est.originalBytes()),
                 ByteFormatter.format(est.estimatedCompressedBytes()),
                 savedPct);
 
-        int answer = JOptionPane.showConfirmDialog(this, message, "Estimativa de compactação",
+        int answer = JOptionPane.showConfirmDialog(this, message, I18N.get("zipManager.answer.showConfirmDialog"),
                 JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
         return answer == JOptionPane.YES_OPTION;
     }
@@ -534,11 +536,11 @@ public class ZipManager extends JFrame {
 
         progressBar.setValue(progress.getPercent());
         progressBar.setString(progress.getPercent() + "%");
-        currentFileLabel.setText("Arquivo: " + progress.getCurrentFile());
-        speedLabel.setText("Velocidade: " + ByteFormatter.format(progress.getBytesPerSecond()) + "/s");
-        remainingLabel.setText("Tempo restante: " + formatDuration(progress.getEstimatedRemainingMillis()));
-        sizeLabel.setText("Tamanho: " + ByteFormatter.format(progress.getProcessedBytes()) + " / " + ByteFormatter.format(progress.getTotalBytes()));
-        filesLabel.setText("Arquivos: " + progress.getProcessedFiles() + " / " + progress.getTotalFiles());
+        currentFileLabel.setText(I18N.get("zipManager.currentFileLabel.setText") + progress.getCurrentFile());
+        speedLabel.setText(I18N.get("zipManager.speedLabel.setText") + ByteFormatter.format(progress.getBytesPerSecond()) + "/s");
+        remainingLabel.setText(I18N.get("zipManager.remainingLabel.setText") + formatDuration(progress.getEstimatedRemainingMillis()));
+        sizeLabel.setText(I18N.get("zipManager.sizeLabel.setText") + ByteFormatter.format(progress.getProcessedBytes()) + " / " + ByteFormatter.format(progress.getTotalBytes()));
+        filesLabel.setText(I18N.get("zipManager.filesLabel.setText") + progress.getProcessedFiles() + " / " + progress.getTotalFiles());
         statusLabel.setText(progress.getCurrentTask());
     }
 
@@ -549,7 +551,7 @@ public class ZipManager extends JFrame {
         }
 
         cancelButton.setEnabled(false);
-        statusLabel.setText("Cancelando...");
+        statusLabel.setText(I18N.get("zipManager.cancelCompression.statusLabel.setText"));
         zipService.cancel();
     }
 
@@ -561,16 +563,15 @@ public class ZipManager extends JFrame {
         if (result.isSuccess()) {
             progressBar.setValue(100);
             progressBar.setString("100%");
-            statusLabel.setText("Compactação concluída.");
+            statusLabel.setText(I18N.get("zipManager.finishCompression.statusLabel.setText"));
 
-            String message = "Compactação concluída.\n\n" +
-                    "Arquivo:\n" + result.getZipFile().getAbsolutePath() + "\n\n" +
-                    "Tamanho:\n" + ByteFormatter.format(result.getZipSize()) + "\n\n" +
-                    "Arquivos:\n" + result.getProcessedFiles() + "\n\n" +
-                    "Tempo:\n" + formatDuration(result.getElapsedMillis());
+            String message = I18N.get("zipManager.finishCompression.String.message1") +
+                    I18N.get("zipManager.finishCompression.String.message2") + ByteFormatter.format(result.getZipSize()) + "\n\n" +
+                    I18N.get("zipManager.finishCompression.String.message3") + result.getProcessedFiles() + "\n\n" +
+                    I18N.get("zipManager.finishCompression.String.message4") + formatDuration(result.getElapsedMillis());
 
-            Object[] optionsArr = {"OK", "Abrir pasta de destino"};
-            int choice = JOptionPane.showOptionDialog(this, message, "Concluído",
+            Object[] optionsArr = {"OK", I18N.get("zipManager.finishCompression.optionsArr")};
+            int choice = JOptionPane.showOptionDialog(this, message, I18N.get("zipManager.finishCompression.choice.showOptionDialog"),
                     JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, optionsArr, optionsArr[0]);
 
             if (choice == 1) {
@@ -578,31 +579,31 @@ public class ZipManager extends JFrame {
             }
 
         } else if (result.isCancelled()) {
-            statusLabel.setText("Compactação cancelada.");
-            JOptionPane.showMessageDialog(this, "A compactação foi cancelada.\n\n" + "O arquivo ZIP incompleto " + "foi removido.", "Cancelado", JOptionPane.INFORMATION_MESSAGE);
+            statusLabel.setText(I18N.get("zipManager.finishCompression.result.isCancelled.statusLabel"));
+            JOptionPane.showMessageDialog(this, I18N.get("zipManager.inishCompression.result.isCancelled.showMessageDialog"), I18N.get("zipManager.inishCompression.result.isCancelled.showMessageDialog.title"), JOptionPane.INFORMATION_MESSAGE);
 
         } else {
-            statusLabel.setText("Erro na compactação.");
+            statusLabel.setText(I18N.get("zipManager.inishCompression.result.error.statusLabel"));
             Throwable error = result.getError();
-            String message = error != null ? error.getMessage() : "Erro desconhecido.";
-            JOptionPane.showMessageDialog(this, "Não foi possível criar " + "o arquivo ZIP.\n\n" + message, "Erro", JOptionPane.ERROR_MESSAGE);
+            String message = error != null ? error.getMessage() : I18N.get("zipManager.inishCompression.result.error.message");
+            JOptionPane.showMessageDialog(this, I18N.get("zipManager.inishCompression.result.error.showMessageDialog") + message, I18N.get("zipManager.inishCompression.result.error.showMessageDialog.title"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
     private void openDestinationFolder(File zipFile) {
         File folder = zipFile.getParentFile();
         if (folder == null || !folder.exists()) {
-            showWarning("Não foi possível localizar a pasta de destino.");
+            showWarning(I18N.get("zipManager.openDestinationFolder.showWarning1"));
             return;
         }
         try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
                 Desktop.getDesktop().open(folder);
             } else {
-                showWarning("Abrir pastas não é suportado neste sistema.");
+                showWarning(I18N.get("zipManager.openDestinationFolder.showWarning2"));
             }
         } catch (IOException e) {
-            showWarning("Não foi possível abrir a pasta: " + e.getMessage());
+            showWarning(I18N.get("zipManager.openDestinationFolder.showWarning3") + e.getMessage());
         }
     }
 
@@ -637,8 +638,8 @@ public class ZipManager extends JFrame {
     private void closeManager() {
         if (operationRunning) {
             int result = JOptionPane.showConfirmDialog(this,
-                    "Existe uma compactação " + "em andamento.\n\n" + "Deseja cancelar?",
-                    "Compactação em andamento", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                    I18N.get("zipManager.closeManager.showConfirmDialog"),
+                    I18N.get("zipManager.closeManager.showConfirmDialog.title"), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
 
             if (result == JOptionPane.YES_OPTION) {
                 zipService.cancel();
@@ -649,12 +650,12 @@ public class ZipManager extends JFrame {
     }
 
     private void showWarning(String message) {
-        JOptionPane.showMessageDialog(this, message, "Aviso", JOptionPane.WARNING_MESSAGE);
+        JOptionPane.showMessageDialog(this, message, I18N.get("zipManager.showWarning.showMessageDialog.title"), JOptionPane.WARNING_MESSAGE);
     }
 
     private String formatDuration(long millis) {
         if (millis < 0) {
-            return "calculando...";
+            return I18N.get("zipManager.formatDuration.return");
         }
 
         long seconds = millis / 1000;
@@ -669,10 +670,15 @@ public class ZipManager extends JFrame {
         return String.format("%02d:%02d", minutes, seconds);
     }
 
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
+    }
+
     public enum CompressionOption {
-        FAST("Rápida", CompressionLevel.FAST),
-        NORMAL("Normal", CompressionLevel.NORMAL),
-        MAXIMUM("Máxima", CompressionLevel.MAXIMUM);
+        FAST(I18N.get("zipManager.enum.CompressionOption.FAST"), CompressionLevel.FAST),
+        NORMAL(I18N.get("zipManager.enum.CompressionOption.NORMAL"), CompressionLevel.NORMAL),
+        MAXIMUM(I18N.get("zipManager.enum.CompressionOption.MAXIMUM"), CompressionLevel.MAXIMUM);
         private final String label;
         private final CompressionLevel level;
         CompressionOption(String label, CompressionLevel level) {
@@ -735,11 +741,11 @@ public class ZipManager extends JFrame {
             if (!selected) {
                 ZipTableModel.Status status = tableModel.getStatus(row);
                 setText(switch (status) {
-                    case WAITING -> "Aguardando";
-                    case PROCESSING -> "Compactando...";
-                    case SUCCESS -> "✓ Concluído";
-                    case ERROR -> "✗ Erro";
-                    case SKIPPED -> "Ignorado";
+                    case WAITING -> I18N.get("zipManager.StatusCellRenderer.status.WAITING");
+                    case PROCESSING -> I18N.get("zipManager.StatusCellRenderer.status.PROCESSING");
+                    case SUCCESS -> I18N.get("zipManager.StatusCellRenderer.status.SUCCESS");
+                    case ERROR -> I18N.get("zipManager.StatusCellRenderer.status.ERROR");
+                    case SKIPPED -> I18N.get("zipManager.StatusCellRenderer.status.SKIPPED");
                 });
             }
 

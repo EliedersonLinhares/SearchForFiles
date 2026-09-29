@@ -14,10 +14,15 @@ import java.util.List;
 
 public class VideoPreviewPanel extends JPanel {
 
+    // Ajuste este valor em segundos se notar que precisa de mais ou menos correção
+// 0.15 significa que o áudio físico está saindo 150ms atrás do relógio lógico
+    private static final double AUDIO_LATENCY_OFFSET = 0.30;
     private final FFmpegBridge bridge = new FFmpegBridge();
-    private VideoFrameCapture frameCapture;
     private final java.util.ArrayDeque<double[]> pendingSubStarts = new java.util.ArrayDeque<>();
     private final java.util.ArrayDeque<String> pendingSubTexts = new java.util.ArrayDeque<>();
+    private final java.util.concurrent.atomic.AtomicBoolean seekInProgress =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+    private VideoFrameCapture frameCapture;
     private long videoCtx = 0L;
     private boolean isPlaying = false;
     private boolean isMuted = false;
@@ -40,15 +45,29 @@ public class VideoPreviewPanel extends JPanel {
     private volatile boolean subtitlesEnabled = false;
     private Double subtitleClockOffset = null; // calibrado na primeira legenda exibida
     private boolean isAudio;
-
-    // Ajuste este valor em segundos se notar que precisa de mais ou menos correção
-// 0.15 significa que o áudio físico está saindo 150ms atrás do relógio lógico
-    private static final double AUDIO_LATENCY_OFFSET = 0.30;
+    private volatile Thread seekThread = null;
+    private volatile double pendingSeekSec = -1;
 
 
     public VideoPreviewPanel() {
         setBackground(Color.BLACK);
         setOpaque(true);
+    }
+
+    private static int readInt(byte[] b, int off) {
+        return ((b[off] & 0xFF) << 24) | ((b[off + 1] & 0xFF) << 16)
+                | ((b[off + 2] & 0xFF) << 8) | (b[off + 3] & 0xFF);
+    }
+
+    public static String getExtension(String nameFile) {
+        if (nameFile == null) return "";
+        int pontoIndex = nameFile.lastIndexOf(".");
+
+        // Garante que o ponto existe e não é o primeiro caractere (ex: ".gitignore")
+        if (pontoIndex >= 0) {
+            return nameFile.substring(pontoIndex + 1).toLowerCase();
+        }
+        return "";
     }
 
     public void setTimeUpdateCallback(java.util.function.Consumer<Double> callback) {
@@ -89,7 +108,7 @@ public class VideoPreviewPanel extends JPanel {
         initAudio();
         currentSeconds = 0.0;
 
-        String extension =  getExtension(filepath);
+        String extension = getExtension(filepath);
         isAudio = extension.equals("mp3") || extension.equals("wav") || extension.equals("ogg") ||
                 extension.equals("wma") || extension.equals("aac") || extension.equals("aiff") || extension.equals("flac");
         // Só define tamanho preferido baseado no vídeo se ele existir de fato;
@@ -109,7 +128,6 @@ public class VideoPreviewPanel extends JPanel {
         repaint();
         return true;
     }
-
 
     private void initAudio() {
         int sampleRate = bridge.getSampleRate(videoCtx);
@@ -176,40 +194,80 @@ public class VideoPreviewPanel extends JPanel {
         repaint();
     }
 
+    //    public void seek(double seconds) {
+//        if (videoCtx == 0L || isCurrentlySeeking) return;
+//
+//        synchronized (this) {
+//            try {
+//                isCurrentlySeeking = true;
+//                isSeeking = true;
+//
+//                bridge.seekToSeconds(videoCtx, seconds);
+//                currentSeconds = seconds;
+//                audioStartTimeOffset = seconds;
+//
+//                // Legendas pendentes agora são inválidas, e o offset precisa recalibrar
+//                pendingSubStarts.clear();
+//                pendingSubTexts.clear();
+//                currentSubtitleText = null;
+//                subtitleClockOffset = null;
+//
+//                if (audioLine != null) {
+//                    audioLine.stop();
+//                    audioLine.flush();
+//                    if (isPlaying) audioLine.start();
+//                }
+//
+//                bridge.grabNextFrames(videoCtx);
+//                processNextVideoFrame();
+//                repaint();
+//
+//            } catch (Exception e) {
+//                System.err.println("[Player] Erro durante o Seek: " + e.getMessage());
+//            } finally {
+//                isSeeking = false;
+//                isCurrentlySeeking = false;
+//            }
+//        }
+//    }
     public void seek(double seconds) {
-        if (videoCtx == 0L || isCurrentlySeeking) return;
+        if (videoCtx == 0L) return;
 
-        synchronized (this) {
-            try {
-                isCurrentlySeeking = true;
-                isSeeking = true;
+        // Sinalizar para o playbackLoop pausar durante o seek
+        isCurrentlySeeking = true;
+        isSeeking = true;
 
-                bridge.seekToSeconds(videoCtx, seconds);
-                currentSeconds = seconds;
-                audioStartTimeOffset = seconds;
-
-                // Legendas pendentes agora são inválidas, e o offset precisa recalibrar
-                pendingSubStarts.clear();
-                pendingSubTexts.clear();
-                currentSubtitleText = null;
-                subtitleClockOffset = null;
-
-                if (audioLine != null) {
-                    audioLine.stop();
-                    audioLine.flush();
-                    if (isPlaying) audioLine.start();
+        try {
+            // Aguardar o playbackLoop sair da iteração atual (máx 200ms)
+            // para garantir que não está usando o AVCodecContext ao mesmo tempo
+            long deadline = System.currentTimeMillis() + 200;
+            while (isPlaying && System.currentTimeMillis() < deadline) {
+                try {
+                    Thread.sleep(10);
+                } catch (InterruptedException ignored) {
                 }
-
-                bridge.grabNextFrames(videoCtx);
-                processNextVideoFrame();
-                repaint();
-
-            } catch (Exception e) {
-                System.err.println("[Player] Erro durante o Seek: " + e.getMessage());
-            } finally {
-                isSeeking = false;
-                isCurrentlySeeking = false;
             }
+
+            // Acesso exclusivo ao contexto nativo
+            bridge.seekToSeconds(videoCtx, seconds);
+            currentSeconds = seconds;
+            audioStartTimeOffset = seconds;
+
+            // Limpar legendas pendentes
+            pendingSubStarts.clear();
+            pendingSubTexts.clear();
+            currentSubtitleText = null;
+            subtitleClockOffset = null;
+
+            if (audioLine != null) {
+                audioLine.stop();
+                audioLine.flush();
+                if (isPlaying) audioLine.start();
+            }
+
+        } finally {
+            isSeeking = false;
+            isCurrentlySeeking = false;
         }
     }
 
@@ -491,15 +549,103 @@ public class VideoPreviewPanel extends JPanel {
     /**
      * Faz seek e exibe o frame mesmo com o vídeo pausado.
      */
+//    public void seekAndRefresh(double seconds) {
+//        if (videoCtx == 0L) return;
+//
+//        // 1. Seek nativo (já limpa as filas e faz flush)
+//        seek(seconds);
+//
+//        // 2. Se pausado, forçar exibição do frame via captura direta
+//        if (!isPlaying) refreshFrameAt(seconds);
+//    }
     public void seekAndRefresh(double seconds) {
         if (videoCtx == 0L) return;
 
-        // 1. Seek nativo (já limpa as filas e faz flush)
-        seek(seconds);
+        // Guardar o valor mais recente pedido
+        pendingSeekSec = seconds;
 
-        // 2. Se pausado, forçar exibição do frame via captura direta
-        if (!isPlaying) refreshFrameAt(seconds);
+        // Se já há um seek rodando, ele vai pegar o pendingSeekSec ao terminar
+        if (!seekInProgress.compareAndSet(false, true)) return;
+
+        seekThread = new Thread(() -> {
+            try {
+                // Loop: processa seeks pendentes até não restar nenhum
+                while (true) {
+                    double target = pendingSeekSec;
+                    pendingSeekSec = -1;
+
+                    // Seek nativo — acesso exclusivo ao AVCodecContext
+                    seek(target);
+
+                    // Se o vídeo está pausado, exibir o frame
+                    if (!isPlaying) {
+                        try {
+                            Thread.sleep(80);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                        renderFrameAt(target);
+                    }
+
+                    // Verificar se chegou um novo seek durante este processamento
+                    if (pendingSeekSec < 0) break; // nenhum pendente → sair
+                    // Caso contrário, volta ao topo e processa o novo pedido
+                }
+            } finally {
+                seekInProgress.set(false);
+            }
+        }, "SeekThread");
+
+        seekThread.setDaemon(true);
+        seekThread.start();
     }
+
+    /**
+     * Copia array RGB24 para o frameTargetBuffer (BGR interno do Java).
+     */
+    private void applyRgbToFrame(byte[] rgb) {
+        if (frameTargetBuffer == null || rgb.length != frameTargetBuffer.length) return;
+        synchronized (this) {
+            for (int i = 0; i < rgb.length; i += 3) {
+                frameTargetBuffer[i] = rgb[i + 2]; // B
+                frameTargetBuffer[i + 1] = rgb[i + 1]; // G
+                frameTargetBuffer[i + 2] = rgb[i];     // R
+            }
+        }
+    }
+
+    /**
+     * Captura e aplica o frame no timestamp dado.
+     * Chamado apenas dentro do SeekThread (thread única).
+     */
+    private void renderFrameAt(double seconds) {
+        if (videoCtx == 0L || frameTargetBuffer == null) return;
+
+        // Tentar via captureFrameAtSeconds (acesso exclusivo garantido pelo SeekThread)
+        byte[] raw = bridge.captureFrameAtSeconds(videoCtx, seconds);
+
+        if (raw != null && raw.length >= 8) {
+            int w = readInt(raw, 0);
+            int h = readInt(raw, 4);
+            if (w == videoW && h == videoH) {
+                byte[] pixels = new byte[raw.length - 8];
+                System.arraycopy(raw, 8, pixels, 0, pixels.length);
+                applyRgbToFrame(pixels);
+                SwingUtilities.invokeLater(this::repaint);
+                return;
+            }
+        }
+
+        // Fallback: usar as filas normais
+        bridge.grabNextFrames(videoCtx);
+        byte[] fallback = bridge.pollVideoFrame(videoCtx);
+        if (fallback != null) {
+            applyRgbToFrame(fallback);
+            SwingUtilities.invokeLater(this::repaint);
+        }
+    }
+
     /**
      * Captura e exibe o frame no timestamp dado sem alterar o estado de reprodução.
      * Usa captureFrameAtSeconds do bridge — mais confiável que depender das filas.
@@ -508,7 +654,8 @@ public class VideoPreviewPanel extends JPanel {
         new Thread(() -> {
             try {
                 Thread.sleep(100); // aguarda seek estabilizar no C
-            } catch (InterruptedException ignored) {}
+            } catch (InterruptedException ignored) {
+            }
 
             // Capturar frame via JNI diretamente (independente das filas)
             byte[] raw = bridge.captureFrameAtSeconds(videoCtx, seconds);
@@ -536,28 +683,10 @@ public class VideoPreviewPanel extends JPanel {
     }
 
     /**
-     * Copia array RGB24 para o frameTargetBuffer (BGR interno do Java).
-     */
-    private void applyRgbToFrame(byte[] rgb) {
-        if (frameTargetBuffer == null || rgb.length != frameTargetBuffer.length) return;
-        synchronized (this) {
-            for (int i = 0; i < rgb.length; i += 3) {
-                frameTargetBuffer[i]     = rgb[i + 2]; // B
-                frameTargetBuffer[i + 1] = rgb[i + 1]; // G
-                frameTargetBuffer[i + 2] = rgb[i];     // R
-            }
-        }
-    }
-
-    private static int readInt(byte[] b, int off) {
-        return ((b[off] & 0xFF) << 24) | ((b[off+1] & 0xFF) << 16)
-                | ((b[off+2] & 0xFF) << 8) | (b[off+3] & 0xFF);
-    }
-    /**
      * Captura o frame atual silenciosamente na mesma pasta do vídeo.
      *
-     * @param videoFilePath  Caminho do vídeo em reprodução
-     * @param currentFrame   Número do frame atual (para o nome do arquivo)
+     * @param videoFilePath Caminho do vídeo em reprodução
+     * @param currentFrame  Número do frame atual (para o nome do arquivo)
      */
     public void captureFrame(String videoFilePath, long currentFrame) {
         if (frameCapture == null || videoCtx == 0L) {
@@ -578,16 +707,5 @@ public class VideoPreviewPanel extends JPanel {
 
     public boolean isAudio() {
         return isAudio;
-    }
-
-    public static String getExtension(String nameFile) {
-        if (nameFile == null) return "";
-        int pontoIndex = nameFile.lastIndexOf(".");
-
-        // Garante que o ponto existe e não é o primeiro caractere (ex: ".gitignore")
-        if (pontoIndex >= 0) {
-            return nameFile.substring(pontoIndex + 1).toLowerCase();
-        }
-        return "";
     }
 }

@@ -31,6 +31,7 @@ import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
@@ -84,6 +85,8 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
     private boolean showingWelcome = true;
 
     private int navigationCounter = 0;
+
+   private final List<StateChangeListener> listeners = new ArrayList<>();
 
     public FileExplorerSwing(ThemeManager themeManager) {
         super(I18N.get("fileExplorerSwing.frameTitle"));
@@ -503,51 +506,6 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
                 name.endsWith(".psd");
     }
 
-    public SearchController getController() {
-        return controller;
-    }
-
-    public BottomIndicatorPanel getBottomIndicatorPanel() {
-        return bottomIndicatorPanel;
-    }
-
-    public SearchPanel getSearchPanel() {
-        return searchPanel;
-    }
-
-    public TransferService getTransferService() {
-        return transferService;
-    }
-
-    public ThemeManager getThemeManager() {
-        return themeManager;
-    }
-
-    public ResultsPanel getResultsPanel() {
-        return resultsPanel;
-    }
-
-    public String getSelectedPath() {
-        return selectedPath;
-    }
-
-    public void setSelectedPath(String selectedPath) {
-
-        this.selectedPath = selectedPath;
-    }
-
-    public FavoritesPanel getFavoritesPanel() {
-        return favoritesPanel;
-    }
-
-    public FolderTreePanel getTreePanel() {
-        return treePanel;
-    }
-
-    public ConfigManager getConfigManager() {
-        return configManager;
-    }
-
 
     public void toggleTransferMode() {
         deactivateOtherModes(transferService);
@@ -574,7 +532,7 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
      *                    false = movimento pelo histórico (back/forward)
      */
     public void navigateTo(String path, boolean pushHistory) {
-        selectedPath = path;
+        setSelectedPath(path);
         if (pushHistory) navigationHistory.push(path);
 
         searchPanel.updateNavigationState(navigationHistory);
@@ -586,6 +544,8 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
 
         bottomIndicatorPanel.showSyncIndicator(I18N.get("fileExplorerSwing.showSyncIndicator"));
         bottomIndicatorPanel.setWorking(true);
+
+        resultsPanel.topScroll();
 
         // Criado antes, mas NÃO exibido: só aparece se houver mudanças
         BlockingDialog dlg = new BlockingDialog(
@@ -1234,12 +1194,74 @@ public class FileExplorerSwing extends JFrame implements I18N.LanguageChangeList
         return leftPanel;
     }
 
+    public FavoritesService getFavoritesService() {
+        return favoritesService;
+    }
+
     public void setProgrammaticDividerChange(boolean programmaticDividerChange) {
         this.programmaticDividerChange = programmaticDividerChange;
     }
 
     public void setProgrammaticMainDividerChange(boolean programmaticMainDividerChange) {
         this.programmaticMainDividerChange = programmaticMainDividerChange;
+    }
+
+    public SearchController getController() {
+        return controller;
+    }
+
+    public BottomIndicatorPanel getBottomIndicatorPanel() {
+        return bottomIndicatorPanel;
+    }
+
+    public SearchPanel getSearchPanel() {
+        return searchPanel;
+    }
+
+    public TransferService getTransferService() {
+        return transferService;
+    }
+
+    public ThemeManager getThemeManager() {
+        return themeManager;
+    }
+
+    public ResultsPanel getResultsPanel() {
+        return resultsPanel;
+    }
+
+    public String getSelectedPath() {
+        return selectedPath;
+    }
+
+    public void addStateChangeListener(StateChangeListener l) {
+        listeners.add(l);
+    }
+
+    private void notifyStateChanged() {
+        System.out.println("FileExplorerSwing - Notificando " + listeners.size() + " listeners");
+        for (StateChangeListener l : listeners) l.onStateChanged();
+    }
+
+    public void setSelectedPath(String path) {
+        this.selectedPath = path;
+        notifyStateChanged(); // dispara sempre que o path mudar
+    }
+
+    public interface StateChangeListener {
+        void onStateChanged();
+    }
+
+    public FavoritesPanel getFavoritesPanel() {
+        return favoritesPanel;
+    }
+
+    public FolderTreePanel getTreePanel() {
+        return treePanel;
+    }
+
+    public ConfigManager getConfigManager() {
+        return configManager;
     }
 
 

@@ -18,13 +18,11 @@ import javax.swing.*;
 import javax.swing.border.TitledBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.tree.DefaultMutableTreeNode;
 import java.awt.*;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.dnd.*;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.awt.event.*;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,6 +64,10 @@ public class SubFolderPanel extends JPanel implements I18N.LanguageChangeListene
 
     private Icon searchIcon;
     private boolean isDark;
+
+    private int selectedIndex = -1;
+    private final List<JPanel> rowPanels = new ArrayList<>();
+    private final List<File>   rowFiles  = new ArrayList<>();
 
     public SubFolderPanel(FileExplorerSwing fileExplorerSwing, ConfigManager configManager) {
         this.fileExplorerSwing = fileExplorerSwing;
@@ -148,6 +150,40 @@ public class SubFolderPanel extends JPanel implements I18N.LanguageChangeListene
         // ── Lista ───────────────────────────────────────────────────
         listPanel = new JPanel();
         listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
+        listPanel.setFocusable(true);
+
+        InputMap im = listPanel.getInputMap(JComponent.WHEN_FOCUSED);
+        ActionMap am = listPanel.getActionMap();
+
+        listPanel.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                clearSelection();
+            }
+        });
+
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, 0), "selectNext");
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0), "selectPrev");
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "activate");
+
+        am.put("selectNext", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) {
+                if (!rowPanels.isEmpty())
+                    selectRow(Math.min(selectedIndex + 1, rowPanels.size() - 1));
+            }
+        });
+        am.put("selectPrev", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) {
+                if (!rowPanels.isEmpty())
+                    selectRow(Math.max(selectedIndex - 1, 0));
+            }
+        });
+        am.put("activate", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) {
+                if (selectedIndex >= 0 && selectedIndex < rowFiles.size() && clickListener != null)
+                    clickListener.onFolderClicked(rowFiles.get(selectedIndex));
+            }
+        });
 
         JPanel centerWrapper = new JPanel(new BorderLayout());
         centerWrapper.add(emptyLabel, BorderLayout.NORTH);
@@ -175,6 +211,18 @@ public class SubFolderPanel extends JPanel implements I18N.LanguageChangeListene
 
         updateTexts();
         I18N.addLanguageChangeListener(this);
+    }
+
+
+    private void clearSelection() {
+        if (selectedIndex >= 0 && selectedIndex < rowPanels.size()) {
+            JPanel row = rowPanels.get(selectedIndex);
+            row.setOpaque(false);
+            setRowForeground(row, UIConfig.foreground());
+            listPanel.revalidate();
+            listPanel.repaint();
+        }
+        selectedIndex = -1;
     }
 
     // ── API pública ────────────────────────────────────────────────
@@ -236,28 +284,82 @@ public class SubFolderPanel extends JPanel implements I18N.LanguageChangeListene
         renderCurrentPage();
     }
 
-    private void renderCurrentPage() {
-        listPanel.removeAll();
+//    private void renderCurrentPage() {
+//        listPanel.removeAll();
+//
+//        if (filteredList.isEmpty()) {
+//            showEmpty(true);
+//        } else {
+//            showEmpty(false);
+//            int from = currentPage * PAGE_SIZE;
+//            int to   = Math.min(from + PAGE_SIZE, filteredList.size());
+//            listPanel.add(Box.createVerticalStrut(4));
+//            for (FileInfo fi : filteredList.subList(from, to)) {
+//                listPanel.add(createFolderRow(fi));
+//                listPanel.add(Box.createVerticalStrut(1));
+//            }
+//            listPanel.add(Box.createVerticalGlue());
+//        }
+//
+//        listPanel.revalidate();
+//        listPanel.repaint();
+//        scrollPane.getVerticalScrollBar().setValue(0);
+//        updateTitle(filteredList.size());
+//        updatePagination();
+//    }
+private void renderCurrentPage() {
+    listPanel.removeAll();
+    rowPanels.clear();
+    rowFiles.clear();
+    selectedIndex = -1;
 
-        if (filteredList.isEmpty()) {
-            showEmpty(true);
-        } else {
-            showEmpty(false);
-            int from = currentPage * PAGE_SIZE;
-            int to   = Math.min(from + PAGE_SIZE, filteredList.size());
-            listPanel.add(Box.createVerticalStrut(4));
-            for (FileInfo fi : filteredList.subList(from, to)) {
-                listPanel.add(createFolderRow(fi));
-                listPanel.add(Box.createVerticalStrut(1));
-            }
-            listPanel.add(Box.createVerticalGlue());
+    if (filteredList.isEmpty()) {
+        showEmpty(true);
+    } else {
+        showEmpty(false);
+        int from = currentPage * PAGE_SIZE;
+        int to   = Math.min(from + PAGE_SIZE, filteredList.size());
+        listPanel.add(Box.createVerticalStrut(4));
+        for (FileInfo fi : filteredList.subList(from, to)) {
+            listPanel.add(createFolderRow(fi));
+            listPanel.add(Box.createVerticalStrut(1));
         }
+        listPanel.add(Box.createVerticalGlue());
+    }
+
+    listPanel.revalidate();
+    listPanel.repaint();
+    scrollPane.getVerticalScrollBar().setValue(0);
+    updateTitle(filteredList.size());
+    updatePagination();
+}
+
+    private void selectRow(int index) {
+        if (index < 0 || index >= rowPanels.size()) return;
+
+        // Desmarca a linha anterior
+        if (selectedIndex >= 0 && selectedIndex < rowPanels.size()) {
+            JPanel prev = rowPanels.get(selectedIndex);
+            prev.setOpaque(false);
+            setRowForeground(prev, UIConfig.foreground());
+        }
+
+        selectedIndex = index;
+        JPanel row = rowPanels.get(index);
+        row.setOpaque(true);
+        row.setBackground(UIConfig.accent());
+        setRowForeground(row, Color.WHITE);
 
         listPanel.revalidate();
         listPanel.repaint();
-        scrollPane.getVerticalScrollBar().setValue(0);
-        updateTitle(filteredList.size());
-        updatePagination();
+
+        row.scrollRectToVisible(new Rectangle(0, 0, row.getWidth(), row.getHeight()));
+    }
+    // Ajusta a cor do texto/label dentro da linha (para contraste ao selecionar)
+    private void setRowForeground(JPanel row, Color color) {
+        for (Component c : row.getComponents()) {
+            if (c instanceof JLabel) c.setForeground(color);
+        }
     }
 
     // ── NOVO: usa chave i18n com placeholder para o termo buscado ────
@@ -270,6 +372,12 @@ public class SubFolderPanel extends JPanel implements I18N.LanguageChangeListene
                 : "");
         emptyLabel.setVisible(empty);
         listPanel.setVisible(!empty);
+
+        // NOVO: só desabilita de fato quando não há nenhuma pasta carregada,
+        // não apenas quando o filtro não encontrou resultados
+        boolean semDadosNenhum = allFolders.isEmpty();
+        titleButton.setEnabled(!semDadosNenhum);
+        searchField.setEnabled(!semDadosNenhum);
     }
 
     private void updatePagination() {
@@ -375,13 +483,94 @@ public class SubFolderPanel extends JPanel implements I18N.LanguageChangeListene
 
     // ── Row ────────────────────────────────────────────────────────
 
+//    private JPanel createFolderRow(FileInfo fi) {
+//        File file = new File(fi.getPath());
+//
+//        JPanel row = new JPanel(new BorderLayout(6, 0));
+//        row.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+//        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+//        row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+//
+//        JLabel iconLabel = new JLabel();
+//        iconLabel.setIcon(IconService.getIcon(file, "", FileType.FOLDER, 32));
+//        iconLabel.setOpaque(false);
+//        iconLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+//
+//        String displayName = fi.getName().isEmpty() ? fi.getPath() : fi.getName();
+//        JLabel nameLabel = new JLabel(displayName);
+//        nameLabel.setFont(UIConfig.FONT_SMALL);
+//        nameLabel.setToolTipText(fi.getPath());
+//        nameLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+//
+//        row.add(iconLabel, BorderLayout.WEST);
+//        row.add(nameLabel, BorderLayout.CENTER);
+//
+//        MouseAdapter ma = new MouseAdapter() {
+//            @Override public void mouseExited(MouseEvent e) {
+//                Component dest = SwingUtilities.getDeepestComponentAt(
+//                        row.getParent(),
+//                        e.getXOnScreen() - row.getParent().getLocationOnScreen().x,
+//                        e.getYOnScreen() - row.getParent().getLocationOnScreen().y);
+//                if (dest != null && SwingUtilities.isDescendingFrom(dest, row)) return;
+//            }
+//            @Override public void mouseClicked(MouseEvent e) {
+//                if (e.getClickCount() == 1 && clickListener != null)
+//                    clickListener.onFolderClicked(file);
+//            }
+//        };
+//        row.addMouseListener(ma);
+//        iconLabel.addMouseListener(ma);
+//        nameLabel.addMouseListener(ma);
+//
+//        Supplier<File> fs = () -> file;
+//        new DragAction(fs, row,       transferService);
+//        new DragAction(fs, iconLabel, transferService);
+//        new DragAction(fs, nameLabel, transferService);
+//
+//        DropTargetAdapter dta = new DropTargetAdapter() {
+//            @Override public void dragEnter(DropTargetDragEvent dtde) {
+//                if (dtde.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
+//                    dtde.acceptDrag(DnDConstants.ACTION_COPY_OR_MOVE);
+//                    row.setBorder(BorderFactory.createLineBorder(new Color(33, 150, 243), 2));
+//                } else dtde.rejectDrag();
+//            }
+//            @Override public void dragExit(DropTargetEvent dte) {
+//                row.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+//            }
+//            @Override public void drop(DropTargetDropEvent dtde) {
+//                row.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+//                try {
+//                    dtde.acceptDrop(DnDConstants.ACTION_COPY_OR_MOVE);
+//                    @SuppressWarnings("unchecked")
+//                    List<File> files = (List<File>)
+//                            dtde.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
+//                    dtde.dropComplete(true);
+//                    if (fileExplorerSwing.getTransferService().isTransferModeActive()) {
+//                        if (files.get(0).getName().equalsIgnoreCase(file.getName())) return;
+//                        TransferDropHelper.showDropMenu(row, files, file, transferService, () -> {});
+//                    }
+//                } catch (Exception ex) {
+//                    ex.printStackTrace();
+//                    dtde.rejectDrop();
+//                }
+//            }
+//        };
+//        new DropTarget(row,       DnDConstants.ACTION_COPY_OR_MOVE, dta);
+//        new DropTarget(iconLabel, DnDConstants.ACTION_COPY_OR_MOVE, dta);
+//        new DropTarget(nameLabel, DnDConstants.ACTION_COPY_OR_MOVE, dta);
+//
+//        return row;
+//    }
+
     private JPanel createFolderRow(FileInfo fi) {
         File file = new File(fi.getPath());
+        int index = rowPanels.size(); // posição desta linha na página atual
 
         JPanel row = new JPanel(new BorderLayout(6, 0));
         row.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
         row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        row.setOpaque(false);
 
         JLabel iconLabel = new JLabel();
         iconLabel.setIcon(IconService.getIcon(file, "", FileType.FOLDER, 32));
@@ -397,17 +586,37 @@ public class SubFolderPanel extends JPanel implements I18N.LanguageChangeListene
         row.add(iconLabel, BorderLayout.WEST);
         row.add(nameLabel, BorderLayout.CENTER);
 
+        rowPanels.add(row);
+        rowFiles.add(file);
+
         MouseAdapter ma = new MouseAdapter() {
-            @Override public void mouseExited(MouseEvent e) {
-                Component dest = SwingUtilities.getDeepestComponentAt(
-                        row.getParent(),
-                        e.getXOnScreen() - row.getParent().getLocationOnScreen().x,
-                        e.getYOnScreen() - row.getParent().getLocationOnScreen().y);
-                if (dest != null && SwingUtilities.isDescendingFrom(dest, row)) return;
+            @Override public void mousePressed(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    selectRow(index);
+                    listPanel.requestFocusInWindow();
+                    showContextMenu(e, row, file);
+                }
             }
+
+            @Override public void mouseReleased(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    selectRow(index);
+                    listPanel.requestFocusInWindow();
+                    showContextMenu(e, row, file);
+                }
+            }
+
             @Override public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 1 && clickListener != null)
-                    clickListener.onFolderClicked(file);
+                if (SwingUtilities.isRightMouseButton(e)) return; // já tratado em pressed/released
+
+                if (SwingUtilities.isLeftMouseButton(e)) {
+                    selectRow(index);
+                    listPanel.requestFocusInWindow();
+
+                    if (e.getClickCount() == 2 && clickListener != null) {
+                        clickListener.onFolderClicked(file);
+                    }
+                }
             }
         };
         row.addMouseListener(ma);
@@ -454,6 +663,34 @@ public class SubFolderPanel extends JPanel implements I18N.LanguageChangeListene
         return row;
     }
 
+
+    private void showContextMenu(MouseEvent e, JPanel row, File file) {
+        JPopupMenu menu = new JPopupMenu();
+        menu.setFont(UIConfig.FONT_DEFAULT);
+
+        JMenuItem abrir = new JMenuItem(I18N.get("subFolderPanel.context.open"));
+        abrir.addActionListener(ev -> {
+            if (clickListener != null) clickListener.onFolderClicked(file);
+        });
+
+        JMenuItem addFavorite = new JMenuItem(I18N.get("subFolderPanel.context.addFavorite"));
+        addFavorite.addActionListener(ev -> {
+            confirmFavoriteAdd(file);
+        });
+
+        JMenuItem defaultFolderItem = new JMenuItem(I18N.get("folderTreePanel.defaultFolderItem"));
+        defaultFolderItem.addActionListener(ev -> defaultFolderListener(file));
+
+        menu.add(abrir);
+        menu.add(defaultFolderItem);
+        menu.add(addFavorite);
+
+        // menu.addSeparator();
+        // adicione aqui outros itens: Renomear, Excluir, Copiar caminho, etc.
+
+        menu.show(row, e.getX(), e.getY());
+    }
+
     // ── i18n ───────────────────────────────────────────────────────
     protected void updateTexts() {
         if (titledBorder != null) {
@@ -472,6 +709,39 @@ public class SubFolderPanel extends JPanel implements I18N.LanguageChangeListene
 
         // NOVO: reconstrói o texto do emptyLabel mantendo o estado de visibilidade atual
         showEmpty(emptyLabel.isVisible());
+    }
+
+    private void confirmFavoriteAdd(File selectedFile) {
+        if (fileExplorerSwing.isDriveRoot(selectedFile.getAbsolutePath())) {
+            JOptionPane.showMessageDialog(this,
+                    I18N.get("folderTreePanel.confirmFavoriteAdd.isDriveRoot.showMessageDialog"),
+                    I18N.get("folderTreePanel.confirmFavoriteAdd.isDriveRoot.showMessageDialog.title"), JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        if (fileExplorerSwing.getFavoritesService().isFavorite(selectedFile.getAbsolutePath())) {
+            JOptionPane.showMessageDialog(this,
+                    I18N.get("folderTreePanel.confirmFavoriteAdd.isFavorite.showMessageDialog"),
+                    I18N.get("folderTreePanel.confirmFavoriteAdd.isFavorite.showMessageDialog.title"), JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        if (fileExplorerSwing.getFavoritesService().addFavorite(selectedFile.getAbsolutePath())) {
+            JOptionPane.showMessageDialog(this,
+                    I18N.get("folderTreePanel.confirmFavoriteAdd.addFavorite.showMessageDialog") + "\n\n" + selectedFile.getAbsolutePath(),
+                    I18N.get("folderTreePanel.confirmFavoriteAdd.addFavorite.showMessageDialog.title"), JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+    private void defaultFolderListener(File selectedFile) {
+
+            if (!fileExplorerSwing.isDriveRoot(selectedFile.getAbsolutePath())) {
+                fileExplorerSwing.getConfigManager().saveDefaulFolder(selectedFile.getAbsolutePath());
+
+            } else {
+                JOptionPane.showMessageDialog(this, I18N.get("folderTreePanel.defaultFolderListener.isDriveRoot.showMessageDialog"),
+                        I18N.get("folderTreePanel.defaultFolderListener.isDriveRoot.showMessageDialog.title"), JOptionPane.ERROR_MESSAGE);
+            }
+
     }
 
     @Override

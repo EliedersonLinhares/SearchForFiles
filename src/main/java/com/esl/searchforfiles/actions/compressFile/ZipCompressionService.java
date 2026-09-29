@@ -1,5 +1,6 @@
 package com.esl.searchforfiles.actions.compressFile;
 
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.model.FileInfo;
 import net.lingala.zip4j.ZipFile;
 import net.lingala.zip4j.exception.ZipException;
@@ -107,7 +108,7 @@ public class ZipCompressionService {
 
         if (usable > 0 && usable < required) {
             throw new IOException(String.format(
-                    "Espaço em disco insuficiente em %s.%nNecessário: aprox. %s%nDisponível: %s",
+                    I18N.get("zipCompressionService.checkDiskSpace.IOException"),
                     destinationDir.getAbsolutePath(),
                     ByteFormatter.format(required),
                     ByteFormatter.format(usable)));
@@ -135,7 +136,7 @@ public class ZipCompressionService {
 
             plan = buildPlan(items, destination, preserveDirectories);
             if (plan.isEmpty()) {
-                throw new IOException("Nenhum arquivo válido para compactar.");
+                throw new IOException(I18N.get("zipCompressionService.compressIncremental.IOException"));
             }
             checkDiskSpace(destination.getAbsoluteFile().getParentFile(), plan.totalBytes());
 
@@ -163,7 +164,7 @@ public class ZipCompressionService {
                     );
                 }
                 if (!Files.exists(entry.source().toPath())) {
-                    throw new IOException("Arquivo não encontrado durante " + "a compactação:\n" + entry.source());
+                    throw new IOException(I18N.get("zipCompressionService.compressIncremental.filesNotExists.IOException") + entry.source());
                 }
                 if (!entry.source().isFile()) {
                     continue;
@@ -173,7 +174,7 @@ public class ZipCompressionService {
                  * Detecta se o arquivo é o próprio ZIP.
                  */
                 if (sameFile(entry.source(), destination)) {
-                    throw new IOException("O arquivo ZIP de destino " + "não pode ser incluído nele mesmo.");
+                    throw new IOException(I18N.get("zipCompressionService.compressIncremental.sameFile.IOException"));
                 }
 
                 long actualSize = Files.size(entry.source().toPath());
@@ -194,7 +195,7 @@ public class ZipCompressionService {
                 if (monitor.getResult() == ProgressMonitor.Result.ERROR) {
                     Throwable error = monitor.getException();
                     if (error == null) {
-                        error = new IOException("Erro desconhecido.");
+                        error = new IOException(I18N.get("zipCompressionService.compressIncremental.monitor.getResult.error"));
                     }
                     throw error;
                 }
@@ -218,10 +219,10 @@ public class ZipCompressionService {
              * O ZIP deve existir e ter conteúdo.
              */
             if (!destination.exists()) {
-                throw new IOException("O arquivo ZIP não foi criado.");
+                throw new IOException(I18N.get("zipCompressionService.compressIncremental.destination.Notexists.IOException"));
             }
             if (destination.length() <= 0) {
-                throw new IOException("O arquivo ZIP foi criado vazio.");
+                throw new IOException(I18N.get("zipCompressionService.compressIncremental.destination.length0.IOException"));
             }
 
             publishProgress(callback, plan, plan.totalBytes(), plan.fileCount(), start, null, 100);
@@ -269,7 +270,7 @@ public class ZipCompressionService {
             // a recursão internamente).
             plan = buildPlan(items, destination, true);
             if (plan.isEmpty()) {
-                throw new IOException("Nenhum arquivo válido para compactar.");
+                throw new IOException(I18N.get("zipCompressionService.compressSplit.plan.isEmpty.IOException"));
             }
             checkDiskSpace(destination.getAbsoluteFile().getParentFile(), plan.totalBytes());
 
@@ -279,12 +280,12 @@ public class ZipCompressionService {
                 File f = new File(info.getPath());
                 if (!f.exists()) continue;
                 if (sameFile(f, destination)) {
-                    throw new IOException("O arquivo ZIP de destino não pode ser incluído nele mesmo.");
+                    throw new IOException(I18N.get("zipCompressionService.compressSplit.sameFile.IOException"));
                 }
                 filesToAdd.add(f);
             }
             if (filesToAdd.isEmpty()) {
-                throw new IOException("Nenhum arquivo válido para compactar.");
+                throw new IOException(I18N.get("zipCompressionService.compressSplit.plan.isEmpty.IOException"));
             }
 
             if (destination.exists()) {
@@ -317,14 +318,14 @@ public class ZipCompressionService {
             }
             if (monitor.getResult() == ProgressMonitor.Result.ERROR) {
                 Throwable error = monitor.getException();
-                throw error != null ? error : new IOException("Erro desconhecido durante a compactação dividida.");
+                throw error != null ? error : new IOException(I18N.get("zipCompressionService.compressSplit.monitor.getResult.ERROR.IOException"));
             }
 
             if (profile.hasComment()) {
                 zipFile.setComment(profile.comment());
             }
             if (!destination.exists()) {
-                throw new IOException("O arquivo ZIP não foi criado.");
+                throw new IOException(I18N.get("zipCompressionService.compressIncremental.destination.Notexists.IOException"));
             }
 
             publishProgress(callback, plan, plan.totalBytes(), plan.fileCount(), start, null, 100);
@@ -548,9 +549,9 @@ public class ZipCompressionService {
         if (monitor.getResult() == ProgressMonitor.Result.ERROR) {
             Throwable error = monitor.getException();
             if (error == null) {
-                error = new IOException("Erro desconhecido " + "durante a compactação.");
+                error = new IOException(I18N.get("zipCompressionService.waitForOperation.monitor.getResult.ERROR.IOException1"));
             }
-            throw new IOException("Erro do Zip4j durante " + "a compactação.", error);
+            throw new IOException(I18N.get("zipCompressionService.waitForOperation.monitor.getResult.ERROR.IOException2"), error);
         }
 
         /*
@@ -596,28 +597,28 @@ public class ZipCompressionService {
 
         String fileName = currentEntry != null ? currentEntry.zipPath() : "";
 
-        callback.onProgress(new ZipProgress(percent, fileName, "Compactando", globalProcessed,
+        callback.onProgress(new ZipProgress(percent, fileName, I18N.get("zipCompressionService.publishProgress.callback.onProgress"), globalProcessed,
                 total, processedFiles, plan.fileCount(), elapsed, speed, remaining));
     }
 
     private void validateInput(List<FileInfo> items, File destination) throws IOException {
 
         if (items == null || items.isEmpty()) {
-            throw new IllegalArgumentException("Nenhum arquivo foi selecionado.");
+            throw new IllegalArgumentException(I18N.get("zipCompressionService.publishProgress.itemsnull.itemsisEmpty.IllegalArgumentException"));
         }
         if (destination == null) {
-            throw new IllegalArgumentException("Destino ZIP não informado.");
+            throw new IllegalArgumentException(I18N.get("zipCompressionService.publishProgress.destinationull.IllegalArgumentException"));
         }
 
         File parent = destination.getAbsoluteFile().getParentFile();
 
         if (parent != null && !parent.exists()) {
             if (!parent.mkdirs() && !parent.exists()) {
-                throw new IOException("Não foi possível criar a pasta de destino.");
+                throw new IOException(I18N.get("zipCompressionService.publishProgress.parentnull.parentNotexists.IOException"));
             }
         }
         if (destination.isDirectory()) {
-            throw new IOException("O destino ZIP é uma pasta.");
+            throw new IOException(I18N.get("zipCompressionService.publishProgress.destination.isDirectory.IOException"));
         }
     }
 

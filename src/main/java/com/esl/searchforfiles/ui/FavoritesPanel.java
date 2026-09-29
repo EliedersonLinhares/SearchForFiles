@@ -87,9 +87,11 @@ public class FavoritesPanel extends JPanel implements I18N.LanguageChangeListene
                             selectionListener.onFavoriteSelected(folder);
                             fileExplorerSwing.performCurrentSearch();
                         } else {
+
                             JOptionPane.showMessageDialog(FavoritesPanel.this,
                                     I18N.get("favoritesPanel.folder.exists.showMessageDialog") + "\n" + selected,
                                     I18N.get("favoritesPanel.folder.exists.showMessageDialog.title"), JOptionPane.WARNING_MESSAGE);
+                            favoritesService.removeFavorite(selected);
                         }
                     }
                 }

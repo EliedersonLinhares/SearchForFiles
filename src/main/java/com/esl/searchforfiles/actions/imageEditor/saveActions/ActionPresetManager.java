@@ -235,8 +235,10 @@ public class ActionPresetManager implements I18N.LanguageChangeListener{
             }
 
             case ImageQualityAction q -> {
-                fields.put("type",    q("quality"));
-                fields.put("quality", String.valueOf(q.getQuality()));
+                fields.put("type",           q("quality"));
+                fields.put("jpegQuality",    String.valueOf(q.getJpegQuality()));
+                fields.put("pngCompression", String.valueOf(q.getPngCompression()));
+                // sourceFormat não é salvo — é detectado dinamicamente ao carregar
             }
             default -> fields.put("type", q("unknown"));
         }
@@ -329,9 +331,15 @@ public class ActionPresetManager implements I18N.LanguageChangeListener{
                             unq(fields.getOrDefault("brushType", "SOFT"))));
                     yield bb;
                 }
+//                case "quality" -> {
+//                    ImageQualityAction q = new ImageQualityAction();
+//                    q.setQuality(itg(fields, "quality", 100));
+//                    yield q;
+//                }
                 case "quality" -> {
                     ImageQualityAction q = new ImageQualityAction();
-                    q.setQuality(itg(fields, "quality", 100));
+                    q.setJpegQuality   (itg(fields, "jpegQuality",    85));
+                    q.setPngCompression(itg(fields, "pngCompression",  6));
                     yield q;
                 }
                 default -> null;

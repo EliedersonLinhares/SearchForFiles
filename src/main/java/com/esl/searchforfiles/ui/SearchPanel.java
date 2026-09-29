@@ -11,10 +11,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
-import java.awt.event.InputEvent;
-import java.awt.event.KeyEvent;
+import java.awt.event.*;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -40,7 +37,7 @@ public class SearchPanel extends JPanel implements I18N.LanguageChangeListener {
     private JTextField tagFilterField;
     private JButton transferButton, editModeBtn, compressModeBtn,
             videoConverterModeBtn, renameFilesBtn, renameFoldersBtn,
-            configurationBtn, newFilesBtn;
+            configurationBtn, newFilesBtn, openDefaultFolder;
     private JCheckBox globalSearchCheckbox, showSubfolderContentCheckbox,
             showRatingCheckbox, showExtensionTypeCheckbox, showAnimatedGifCheckbox;
     private JPopupMenu displayMenu, toolsMenu;
@@ -82,6 +79,7 @@ public class SearchPanel extends JPanel implements I18N.LanguageChangeListener {
 
         // Campo de busca
         searchIcon = new ImageIcon(Objects.requireNonNull(getClass().getResource("/icons/text/search_icon16.png")));
+
         searchField = createSearchField();
 
         // Botões de navegação
@@ -246,6 +244,17 @@ public class SearchPanel extends JPanel implements I18N.LanguageChangeListener {
                 "Component.accentColor");
         newFilesBtn.addActionListener(e -> fileExplorerSwing.createNewFolder());
 
+        openDefaultFolder = makeTextBtn(I18N.get("searchPanel.openDefaultFolder.text"),
+                I18N.get("searchPanel.openDefaultFolder.tooltip"),
+                "Slider.trackColor",
+                "Component.accentColor");
+        openDefaultFolder.addActionListener(e -> fileExplorerSwing.navigateTo(fileExplorerSwing.getConfigManager().getSavedDefaultFolder(),true));
+
+        // registre os listeners uma vez, por exemplo no construtor
+        fileExplorerSwing.addStateChangeListener(this::atualizarEstadoBotao);
+        fileExplorerSwing.getConfigManager().addStateChangeListener(this::atualizarEstadoBotao);
+
+
         // Checkbox de busca global
         globalSearchCheckbox = new JCheckBox(I18N.get("searchPanel.globalSearchCheckbox.text"));
         globalSearchCheckbox.setFont(UIConfig.FONT_DEFAULT);
@@ -391,6 +400,9 @@ public class SearchPanel extends JPanel implements I18N.LanguageChangeListener {
                     if (toolsMenu != null) SwingUtilities.updateComponentTreeUI(toolsMenu);
                 })
         );
+
+
+
     }
 
     private void restoreRightDividerLocation() {
@@ -445,6 +457,7 @@ public class SearchPanel extends JPanel implements I18N.LanguageChangeListener {
 
         row.add(configurationBtn);
         row.add(newFilesBtn);
+        row.add(openDefaultFolder);
         row.add(makeSeparator());
         row.add(createToolsMenuButton());
 
@@ -926,6 +939,17 @@ public class SearchPanel extends JPanel implements I18N.LanguageChangeListener {
         renameFoldersMenuItem.setText(I18N.get("searchPanel.renameFoldersBtn.text"));
         compressModeMenuItem.setText(I18N.get("searchPanel.compressModeBtn.text"));
         videoConverterMenuItem.setText(I18N.get("searchPanel.videoConverterModeBtn.text"));
+    }
+
+    private void atualizarEstadoBotao() {
+        System.out.println("Caminho atual: ------------------------ " + fileExplorerSwing.getSelectedPath());
+        System.out.println("Caminho Default Salvo: -----------------" + fileExplorerSwing.getConfigManager().getSavedDefaultFolder());
+        openDefaultFolder.setEnabled(
+                !Objects.equals(
+                        fileExplorerSwing.getSelectedPath(),
+                        fileExplorerSwing.getConfigManager().getSavedDefaultFolder()
+                )
+        );
     }
 
     @Override

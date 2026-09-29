@@ -227,6 +227,22 @@ public class ConfigManager {
 
     public void saveDefaulFolder(String defaultFolder) {
         set(KEY_DEFAULT_FOLDER, defaultFolder);
+        notifyStateChanged();
+    }
+
+    public interface StateChangeListener {
+        void onStateChanged();
+    }
+
+    private final List<StateChangeListener> listeners = new ArrayList<>();
+
+    public void addStateChangeListener(StateChangeListener l) {
+        listeners.add(l);
+    }
+
+    private void notifyStateChanged() {
+        System.out.println("getConfigManager  - Notificando " + listeners.size() + " listeners");
+        for (StateChangeListener l : listeners) l.onStateChanged();
     }
 
     // -------------------------------------------------------------------------
@@ -469,23 +485,5 @@ public class ConfigManager {
         } catch (IOException e) {
             System.err.println("Erro ao salvar configurações: " + e.getMessage());
         }
-    }
-
-    // -------------------------------------------------------------------------
-    // Debug
-    // -------------------------------------------------------------------------
-
-    /**
-     * Imprime todas as configurações atuais no console.
-     */
-    public void printDebugInfo() {
-        System.out.println("========== DEBUG CONFIG MANAGER ==========");
-        System.out.println("Arquivo : " + configFile.getAbsolutePath());
-        System.out.println("Existe  : " + configFile.exists());
-        System.out.println("Entradas: " + configs.size());
-        for (Map.Entry<String, String> entry : configs.entrySet()) {
-            System.out.println("  " + entry.getKey() + " = " + entry.getValue());
-        }
-        System.out.println("==========================================");
     }
 }
