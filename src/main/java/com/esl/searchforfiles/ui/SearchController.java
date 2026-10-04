@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Controlador de busca com suporte a paginação
@@ -49,6 +50,7 @@ public class SearchController {
     private Timer autoRefreshTimer;
     private volatile boolean editInProgress = false;
     private volatile boolean transferInProgress = false;
+
 
     public SearchController(JFrame parentFrame, IndexFilterService indexFilterService, FileExplorerSwing fileExplorerSwing) throws SQLException {
         this.parentFrame = parentFrame;
@@ -127,7 +129,6 @@ public class SearchController {
         }
 
         if (isDriveRoot(folderPath)) {
-            System.out.println("⚠️ Sincronização ignorada: drive raiz");
             if (callback != null) {
                 SyncService.SyncResult r = new SyncService.SyncResult(folderPath);
                 r.setNotIndexed(true);
@@ -253,34 +254,98 @@ public class SearchController {
         autoRefreshTimer.start();
     }
 
-    public void resumeAfterEdit() {
-        if (autoRefreshTimer != null && autoRefreshTimer.isRunning())
-            autoRefreshTimer.stop();
+//    public void resumeAfterEdit() {
+//        if (autoRefreshTimer != null && autoRefreshTimer.isRunning())
+//            autoRefreshTimer.stop();
+//
+//        editInProgress = false;
+//        transferInProgress = false;
+//
+//        System.out.println("resumeAfterEdit → lastSelectedPath=" + lastSelectedPath);
+//
+//        if (lastSelectedPath != null) {
+//            syncFolderIfNeeded(lastSelectedPath, new SyncCallback() {
+//                @Override
+//                public void onSyncCompleted(SyncService.SyncResult result) {
+//                    System.out.println("onSyncCompleted → hasChanges=" + result.hasChanges()
+//                            + " notIndexed=" + result.isNotIndexed());
+//                    SwingUtilities.invokeLater(() -> refreshCurrentSearch());
+//                }
+//
+//                @Override
+//                public void onSyncError(Exception e) {
+//                    System.out.println("onSyncError → " + e.getMessage());
+//                    SwingUtilities.invokeLater(() -> refreshCurrentSearch());
+//                }
+//            });
+//        } else {
+//            SwingUtilities.invokeLater(this::refreshCurrentSearch);
+//        }
+//    }
+public void resumeAfterEdit() {
+    if (autoRefreshTimer != null && autoRefreshTimer.isRunning())
+        autoRefreshTimer.stop();
 
-        editInProgress = false;
-        transferInProgress = false;
+    editInProgress = false;
+    transferInProgress = false;
 
-        System.out.println("resumeAfterEdit → lastSelectedPath=" + lastSelectedPath);
+    System.out.println("resumeAfterEdit → lastSelectedPath=" + lastSelectedPath);
 
-        if (lastSelectedPath != null) {
-            syncFolderIfNeeded(lastSelectedPath, new SyncCallback() {
-                @Override
-                public void onSyncCompleted(SyncService.SyncResult result) {
-                    System.out.println("onSyncCompleted → hasChanges=" + result.hasChanges()
-                            + " notIndexed=" + result.isNotIndexed());
-                    SwingUtilities.invokeLater(() -> refreshCurrentSearch());
+    if (lastSelectedPath != null) {
+        BlockingDialog dlg = new BlockingDialog(
+                parentFrame,
+                I18N.get("fileExplorerSwing.BlockingDialog.message"),
+                lastSelectedPath);
+        AtomicBoolean dialogShown = new AtomicBoolean(false);
+
+        SyncService.SyncLogListener logListener = new SyncService.SyncLogListener() {
+            @Override
+            public void onLog(String message) {
+                dlg.appendLog(message);
+            }
+
+            @Override
+            public void onChangesDetected(int toAdd, int toUpdate, int toDelete) {
+                if (dialogShown.compareAndSet(false, true)) {
+                    dlg.show();
                 }
+            }
+        };
 
-                @Override
-                public void onSyncError(Exception e) {
-                    System.out.println("onSyncError → " + e.getMessage());
-                    SwingUtilities.invokeLater(() -> refreshCurrentSearch());
+        syncFolderIfNeeded(lastSelectedPath, logListener, new SyncCallback() {
+            @Override
+            public void onSyncCompleted(SyncService.SyncResult result) {
+                System.out.println("onSyncCompleted → hasChanges=" + result.hasChanges()
+                        + " notIndexed=" + result.isNotIndexed());
+
+                if (dialogShown.get()) {
+                    dlg.setSubMessage(String.format(
+                            I18N.get("fileExplorerSwing.navigateTo.BlockingTaskRunner.run"),
+                            result.getAdded(), result.getUpdated(), result.getDeleted()));
+
+                    Timer t = new Timer(800, e -> {
+                        dlg.hide();
+                        refreshCurrentSearch();
+                    });
+                    t.setRepeats(false);
+                    t.start();
+                } else {
+                    dlg.hide(); // no-op se nunca foi exibido, mas mantém simétrico
+                    refreshCurrentSearch();
                 }
-            });
-        } else {
-            SwingUtilities.invokeLater(this::refreshCurrentSearch);
-        }
+            }
+
+            @Override
+            public void onSyncError(Exception e) {
+                System.out.println("onSyncError → " + e.getMessage());
+                dlg.hide();
+                refreshCurrentSearch();
+            }
+        });
+    } else {
+        SwingUtilities.invokeLater(this::refreshCurrentSearch);
     }
+}
 
     /**
      * Inicia monitoramento de forma assíncrona

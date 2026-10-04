@@ -3,6 +3,7 @@ package com.esl.searchforfiles.actions.videoConverter;
 
 import com.esl.searchforfiles.actions.compressFile.ByteFormatter;
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.model.FileInfo;
 import com.esl.searchforfiles.ui.ResultsPanel;
 
@@ -13,9 +14,10 @@ import java.io.File;
 import java.io.IOException;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
-public class VideoConverterManager extends JFrame {
+public class VideoConverterManager extends JFrame implements I18N.LanguageChangeListener{
 
     private final List<FileInfo> items;
     private final VideoTableModel tableModel;
@@ -45,7 +47,7 @@ public class VideoConverterManager extends JFrame {
     private volatile boolean operationRunning;
 
     public VideoConverterManager(Window owner, List<FileInfo> items, ResultsPanel resultsPanel) {
-        super("Converter — " + (items != null ? items.size() : 0) + " item(s)");
+        super(I18N.get("videoConverterManager.title") + (items != null ? items.size() : 0) + " item(s)");
 
         this.items = items != null ? List.copyOf(items) : List.of();
         this.resultsPanel = resultsPanel;
@@ -57,6 +59,7 @@ public class VideoConverterManager extends JFrame {
         configureWindow(owner);
         buildUI();
         setVisible(true);
+        I18N.addLanguageChangeListener(this);
     }
 
     private void configureWindow(Window owner) {
@@ -93,13 +96,13 @@ public class VideoConverterManager extends JFrame {
         main.setBorder(BorderFactory.createEmptyBorder(10, 10, 5, 10));
 
         JPanel destPanel = new JPanel(new BorderLayout(5, 0));
-        destinationLabel = new JLabel("Destino: (mesma pasta dos arquivos originais)");
+        destinationLabel = new JLabel(I18N.get("videoConverterManager.destinationLabel"));
         destinationLabel.setFont(UIConfig.FONT_DEFAULT);
         destPanel.add(destinationLabel, BorderLayout.CENTER);
 
         JButton destinationButton = new JButton();
         destinationButton.setFont(UIConfig.FONT_DEFAULT);
-        buttonConfiguration(destinationButton,120,UIConfig.FONT_DEFAULT_BOLD, "Destino...");
+        buttonConfiguration(destinationButton,120,UIConfig.FONT_DEFAULT_BOLD, I18N.get("videoConverterManager.destinationButton"));
         destinationButton.addActionListener(e -> chooseDestination());
         destPanel.add(destinationButton, BorderLayout.EAST);
         main.add(destPanel, BorderLayout.NORTH);
@@ -108,28 +111,27 @@ public class VideoConverterManager extends JFrame {
 
 
 
-        options.add(new JLabel("Formato:"));
+        options.add(new JLabel(I18N.get("videoConverterManager.options.add1")));
         formatCombo = new JComboBox<>(ConversionProfile.FormatPreset.values());
         formatCombo.setFont(UIConfig.FONT_DEFAULT);
         formatCombo.addActionListener(e -> updateQualityAvailability());
         options.add(formatCombo);
 
-        options.add(new JLabel("Resolução:"));
+        options.add(new JLabel(I18N.get("videoConverterManager.options.add2")));
         resolutionCombo = new JComboBox<>(ConversionProfile.ResolutionOption.values());
         resolutionCombo.setFont(UIConfig.FONT_DEFAULT);
         options.add(resolutionCombo);
 
-        options.add(new JLabel("Qualidade:"));
+        options.add(new JLabel(I18N.get("videoConverterManager.options.add3")));
         qualityCombo = new JComboBox<>(ConversionProfile.QualityOption.values());
         qualityCombo.setFont(UIConfig.FONT_DEFAULT);
         qualityCombo.setSelectedItem(ConversionProfile.QualityOption.NORMAL);
         options.add(qualityCombo);
 
-        options.add(new JLabel("Uso de CPU:"));
+        options.add(new JLabel(I18N.get("videoConverterManager.options.add4")));
         cpuLimitCombo = new JComboBox<>(ConversionProfile.CpuLimitOption.values());
         cpuLimitCombo.setFont(UIConfig.FONT_DEFAULT);
-        cpuLimitCombo.setToolTipText("Limitar o uso de CPU deixa a conversão mais lenta, "
-                + "mas mantém o computador responsivo para outras tarefas durante o processo.");
+        cpuLimitCombo.setToolTipText(I18N.get("videoConverterManager.options.add4.tooltipText"));
         cpuLimitCombo.setSelectedItem(ConversionProfile.CpuLimitOption.MEDIUM); // padrão razoável
         options.add(cpuLimitCombo);
 
@@ -203,6 +205,11 @@ public class VideoConverterManager extends JFrame {
         return panel;
     }
 
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
+    }
+
     private class WarningCellRenderer extends DefaultTableCellRenderer {
 
         public WarningCellRenderer() {
@@ -266,16 +273,15 @@ public class VideoConverterManager extends JFrame {
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         convertButton = new JButton();
-       // buttonConfiguration(convertButton,120,UIConfig.FONT_DEFAULT_BOLD, "🎬 Converter");
-        convertButton  = UIConfig.makeHighlightedMediumBtn("🎬 Converter", "Converter Video",135,35);
+        convertButton  = UIConfig.makeHighlightedMediumBtn(I18N.get("videoConverterManager.convertButton"), I18N.get("videoConverterManager.convertButton.tooltiptext"),135,35);
         convertButton.addActionListener(e -> startConversion());
 
-        cancelButton = new JButton("Cancelar");
+        cancelButton = new JButton(I18N.get("videoConverterManager.cancelButton"));
         cancelButton.setFont(UIConfig.FONT_DEFAULT);
         cancelButton.setEnabled(false);
         cancelButton.addActionListener(e -> cancelConversion());
 
-        closeButton = new JButton("Fechar");
+        closeButton = new JButton(I18N.get("videoConverterManager.closeButton"));
         closeButton.setFont(UIConfig.FONT_DEFAULT);
         closeButton.addActionListener(e -> closeManager());
 
@@ -289,12 +295,12 @@ public class VideoConverterManager extends JFrame {
 
     private void chooseDestination() {
         JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Escolher pasta de destino");
+        chooser.setDialogTitle(I18N.get("videoConverterManager.chooseDestination.chooser.setDialogTitle"));
         chooser.setCurrentDirectory(destinationDirectory);
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             destinationDirectory = chooser.getSelectedFile();
-            destinationLabel.setText("Destino: " + destinationDirectory.getAbsolutePath());
+            destinationLabel.setText(I18N.get("videoConverterManager.chooseDestination.destinationLabel") + destinationDirectory.getAbsolutePath());
         }
     }
 
@@ -320,7 +326,7 @@ public class VideoConverterManager extends JFrame {
 
         ConversionProfile profile = ConversionProfile.from(format, resolution, quality, cpuLimit);
 
-        statusLabel.setText("Verificando compatibilidade...");
+        statusLabel.setText(I18N.get("videoConverterManager.startConversion.statusLabel"));
         convertButton.setEnabled(false);
 
         new SwingWorker<FormatCompatibility.BatchValidationResult, Void>() {
@@ -339,29 +345,29 @@ public class VideoConverterManager extends JFrame {
 
                     if (validation.hasAnyError()) {
                         showValidationErrors(validation);
-                        statusLabel.setText("Corrija as opções ou remova os arquivos com erro (ícone ⛔).");
+                        statusLabel.setText(I18N.get("videoConverterManager.startConversion.validation.hasAnyError.statusLabel"));
                         return;
                     }
 
                     if (validation.hasAnyWarning() && !confirmValidationWarnings(validation)) {
-                        statusLabel.setText("Pronto.");
+                        statusLabel.setText(I18N.get("videoConverterManager.startConversion.noWarnings.statusLabel"));
                         return;
                     }
 
                     proceedToEstimate(profile, quality);
 
                 } catch (Exception e) {
-                    statusLabel.setText("Pronto.");
+                    statusLabel.setText(I18N.get("videoConverterManager.startConversion.noWarnings.statusLabel"));
                     JOptionPane.showMessageDialog(VideoConverterManager.this,
-                            "Erro ao validar arquivos: " + e.getMessage(),
-                            "Erro", JOptionPane.WARNING_MESSAGE);
+                            I18N.get("videoConverterManager.Exception.showMessageDialog") + e.getMessage(),
+                            I18N.get("videoConverterManager.Exception.showMessageDialog.title"), JOptionPane.WARNING_MESSAGE);
                 }
             }
         }.execute();
     }
 
     private void showValidationErrors(FormatCompatibility.BatchValidationResult validation) {
-        StringBuilder sb = new StringBuilder("Não é possível converter com as opções selecionadas:\n\n");
+        StringBuilder sb = new StringBuilder(I18N.get("videoConverterManager.showValidationErrors.StringBuilder"));
 
         for (var entry : validation.perFile().entrySet()) {
             FormatCompatibility.ValidationResult r = entry.getValue();
@@ -374,11 +380,11 @@ public class VideoConverterManager extends JFrame {
             }
         }
 
-        JOptionPane.showMessageDialog(this, sb.toString(), "Combinação inválida", JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(this, sb.toString(), I18N.get("videoConverterManager.showValidationErrors.showMessageDialog.title"), JOptionPane.ERROR_MESSAGE);
     }
 
     private boolean confirmValidationWarnings(FormatCompatibility.BatchValidationResult validation) {
-        StringBuilder sb = new StringBuilder("Alguns avisos antes de continuar:\n\n");
+        StringBuilder sb = new StringBuilder(I18N.get("videoConverterManager.confirmValidationWarnings.StringBuilder"));
 
         // Deduplica avisos identicos entre arquivos diferentes para nao poluir o dialogo
         Set<String> uniqueWarnings = new LinkedHashSet<>();
@@ -388,16 +394,16 @@ public class VideoConverterManager extends JFrame {
         for (String w : uniqueWarnings) {
             sb.append("• ").append(w).append("\n\n");
         }
-        sb.append("Deseja continuar mesmo assim?");
+        sb.append(I18N.get("videoConverterManager.confirmValidationWarnings.sb.append"));
 
-        int answer = JOptionPane.showConfirmDialog(this, sb.toString(), "Avisos de compatibilidade",
+        int answer = JOptionPane.showConfirmDialog(this, sb.toString(), I18N.get("videoConverterManager.confirmValidationWarnings.showConfirmDialog.title"),
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         return answer == JOptionPane.YES_OPTION;
     }
 
     /** Continuação do fluxo original (estimativa de tamanho + confirmação + conversão). */
     private void proceedToEstimate(ConversionProfile profile, ConversionProfile.QualityOption quality) {
-        statusLabel.setText("Calculando estimativa...");
+        statusLabel.setText(I18N.get("videoConverterManager.proceedToEstimate.statusLabel"));
         convertButton.setEnabled(false);
 
         new SwingWorker<VideoConversionService.EstimateResult, Void>() {
@@ -412,21 +418,21 @@ public class VideoConverterManager extends JFrame {
                 try {
                     VideoConversionService.EstimateResult est = get();
                     if (!confirmEstimateAndSpace(est, profile)) {
-                        statusLabel.setText("Pronto.");
+                        statusLabel.setText(I18N.get("videoConverterManager.proceedToEstimate.confirmEstimateAndSpace.statusLabel"));
                         return;
                     }
                     tableModel.resetStatuses();
                     fileProgressBar.setValue(0);
                     overallProgressBar.setValue(0);
-                    statusLabel.setText("Preparando conversão...");
+                    statusLabel.setText(I18N.get("videoConverterManager.proceedToEstimate.done.statusLabel"));
                     operationRunning = true;
                     setControls(true);
                     runConversion(profile);
                 } catch (Exception e) {
-                    statusLabel.setText("Pronto.");
+                    statusLabel.setText(I18N.get("videoConverterManager.proceedToEstimate.confirmEstimateAndSpace.statusLabel"));
                     JOptionPane.showMessageDialog(VideoConverterManager.this,
-                            "Não foi possível estimar o tamanho: " + e.getMessage(),
-                            "Erro", JOptionPane.WARNING_MESSAGE);
+                            I18N.get("videoConverterManager.proceedToEstimate.Exception.showMessageDialog") + e.getMessage(),
+                            I18N.get("videoConverterManager.Exception.showMessageDialog.title"), JOptionPane.WARNING_MESSAGE);
                 }
             }
         }.execute();
@@ -439,7 +445,7 @@ public class VideoConverterManager extends JFrame {
         try {
             conversionService.checkDiskSpace(destDir, est.estimatedBytes());
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(this, e.getMessage(), "Espaço insuficiente", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, e.getMessage(), I18N.get("videoConverterManager.confirmEstimateAndSpace.IOException.showMessageDialog"), JOptionPane.ERROR_MESSAGE);
             return false;
         }
 
@@ -447,27 +453,25 @@ public class VideoConverterManager extends JFrame {
         boolean isGrowth = est.estimatedBytes() > est.originalBytes();
 
         String sizeChangeText = isGrowth
-                ? String.format("aprox. %.0f%% maior", (est.estimatedBytes() / (double) est.originalBytes() - 1) * 100)
-                : String.format("aprox. %.0f%% de redução", savedPct);
+                ? String.format("aprox. %.0f%% " + I18N.get("videoConverterManager.confirmEstimateAndSpace.sizeChangeText1"), (est.estimatedBytes() / (double) est.originalBytes() - 1) * 100)
+                : String.format("aprox. %.0f%% " + I18N.get("videoConverterManager.confirmEstimateAndSpace.sizeChangeText2"), savedPct);
 
         StringBuilder message = new StringBuilder();
         message.append(String.format(
-                "Tamanho original: %s%nTamanho estimado após conversão: %s (%s)%n%n",
+                I18N.get("videoConverterManager.confirmEstimateAndSpace.message"),
                 ByteFormatter.format(est.originalBytes()),
                 ByteFormatter.format(est.estimatedBytes()),
                 sizeChangeText));
 
         if (est.hasIncompleteData()) {
             message.append(String.format(
-                    "Atenção: %d de %d arquivo(s) não puderam ser analisados; " +
-                            "a estimativa para eles assume tamanho igual ao original.%n%n",
+                    I18N.get("videoConverterManager.confirmEstimateAndSpace.hasIncompleteData"),
                     est.failedProbes(), est.fileCount()));
         }
 
-        message.append("Esta é uma estimativa aproximada — o CRF se adapta ao conteúdo do vídeo, " +
-                "então o resultado real pode variar bastante.%n%nContinuar?".formatted());
+        message.append(I18N.get("videoConverterManager.confirmEstimateAndSpace.message.append").formatted());
 
-        int answer = JOptionPane.showConfirmDialog(this, message.toString(), "Estimativa de conversão",
+        int answer = JOptionPane.showConfirmDialog(this, message.toString(), I18N.get("videoConverterManager.confirmEstimateAndSpace.answer.showConfirmDialog.title"),
                 JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
         return answer == JOptionPane.YES_OPTION;
     }
@@ -506,17 +510,17 @@ public class VideoConverterManager extends JFrame {
 
     private void updateProgress(ConversionProgress progress) {
         fileProgressBar.setValue(progress.getFilePercent());
-        fileProgressBar.setString("Arquivo atual: " + progress.getFilePercent() + "%");
+        fileProgressBar.setString(I18N.get("videoConverterManager.updateProgress.fileProgressBar") + progress.getFilePercent() + "%");
 
         overallProgressBar.setValue(progress.getOverallPercent());
-        overallProgressBar.setString("Total: " + progress.getOverallPercent() + "%");
+        overallProgressBar.setString(I18N.get("videoConverterManager.updateProgress.overallProgressBar") + progress.getOverallPercent() + "%");
 
-        currentFileLabel.setText("Arquivo: " + progress.getCurrentFile());
+        currentFileLabel.setText(I18N.get("videoConverterManager.updateProgress.currentFileLabel") + progress.getCurrentFile());
         statusLabel.setText(progress.getCurrentTask());
-        filesLabel.setText("Arquivos: " + progress.getProcessedFiles() + " / " + progress.getTotalFiles());
+        filesLabel.setText(I18N.get("videoConverterManager.updateProgress.filesLabel") + progress.getProcessedFiles() + " / " + progress.getTotalFiles());
 
         long remaining = progress.getEstimatedRemainingMillis();
-        remainingLabel.setText("Tempo restante: " + (remaining < 0 ? "calculando..." : formatDuration(remaining)));
+        remainingLabel.setText(I18N.get("videoConverterManager.updateProgress.remainingLabel1") + (remaining < 0 ? I18N.get("videoConverterManager.updateProgress.remainingLabel2") : formatDuration(remaining)));
 
         tableModel.markProcessing(progress.getCurrentFile());
     }
@@ -524,7 +528,7 @@ public class VideoConverterManager extends JFrame {
     private void cancelConversion() {
         if (!operationRunning) return;
         cancelButton.setEnabled(false);
-        statusLabel.setText("Cancelando...");
+        statusLabel.setText(I18N.get("videoConverterManager.cancelConversion.statusLabel"));
         conversionService.cancel();
     }
 
@@ -535,21 +539,21 @@ public class VideoConverterManager extends JFrame {
         tableModel.applyResults(result);
 
         if (result.wasFullyCancelled()) {
-            statusLabel.setText("Conversão cancelada.");
-            JOptionPane.showMessageDialog(this, "A conversão foi cancelada.", "Cancelado",
+            statusLabel.setText(I18N.get("videoConverterManager.finishConversion.wasFullyCancelled.statusLabel"));
+            JOptionPane.showMessageDialog(this, I18N.get("videoConverterManager.finishConversion.wasFullyCancelled.showMessageDialog"), I18N.get("videoConverterManager.finishConversion.wasFullyCancelled.showMessageDialog.title"),
                     JOptionPane.INFORMATION_MESSAGE);
         } else if (result.hasErrors()) {
-            statusLabel.setText("Conversão concluída com erros.");
+            statusLabel.setText(I18N.get("videoConverterManager.finishConversion.hasErrors.statusLabel"));
             JOptionPane.showMessageDialog(this,
-                    String.format("Concluído: %d sucesso(s), %d erro(s).",
+                    String.format(I18N.get("videoConverterManager.finishConversion.hasErrors.showMessageDialog"),
                             result.successCount(), result.errorCount()),
-                    "Concluído com erros", JOptionPane.WARNING_MESSAGE);
+                    I18N.get("videoConverterManager.finishConversion.hasErrors.showMessageDialog.title"), JOptionPane.WARNING_MESSAGE);
         } else {
-            statusLabel.setText("Conversão concluída.");
+            statusLabel.setText(I18N.get("videoConverterManager.finishConversion.success..statusLabel"));
             JOptionPane.showMessageDialog(this,
-                    String.format("Todos os %d arquivo(s) foram convertidos com sucesso.",
+                    String.format(I18N.get("videoConverterManager.finishConversion.success..showMessageDialog"),
                             result.successCount()),
-                    "Concluído", JOptionPane.INFORMATION_MESSAGE);
+                    I18N.get("videoConverterManager.finishConversion.success.showMessageDialog.title"), JOptionPane.INFORMATION_MESSAGE);
         }
     }
 
@@ -565,8 +569,8 @@ public class VideoConverterManager extends JFrame {
     private void closeManager() {
         if (operationRunning) {
             int result = JOptionPane.showConfirmDialog(this,
-                    "Existe uma conversão em andamento.\n\nDeseja cancelar?",
-                    "Conversão em andamento", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                    I18N.get("videoConverterManager.closeManager.showConfirmDialog"),
+                    I18N.get("videoConverterManager.closeManager.showConfirmDialog.title"), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (result == JOptionPane.YES_OPTION) {
                 conversionService.cancel();
             }

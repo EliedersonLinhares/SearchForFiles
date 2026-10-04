@@ -1,6 +1,7 @@
 package com.esl.searchforfiles.actions.renameFile;
 
 
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.model.FileInfo;
 
 import javax.swing.table.AbstractTableModel;
@@ -13,8 +14,8 @@ public class RenameTableModel extends AbstractTableModel {
     private final List<FileInfo> items;      // mutável para permitir reordenação
     private String               namePattern = "";
 
-    private static final String[] COLS_FILES   = {"", "Nome atual", "Novo nome", "Caminho"};
-    private static final String[] COLS_FOLDERS = {"Nome atual", "Novo nome", "Caminho"};
+    private static final String[] COLS_FILES   = {"", I18N.get("renameTableModel.collumName1"), I18N.get("renameTableModel.collumName2"), I18N.get("renameTableModel.collumName3")};
+    private static final String[] COLS_FOLDERS = {I18N.get("renameTableModel.collumName1"), I18N.get("renameTableModel.collumName2"), I18N.get("renameTableModel.collumName3")};
 
     public RenameTableModel(RenameMode mode, List<FileInfo> items) {
         this.mode  = mode;
@@ -52,12 +53,12 @@ public class RenameTableModel extends AbstractTableModel {
         String result = namePattern
                 .replace("<inc Nr>",    String.format("%02d", rowIndex + 1))
                 .replace("<inc Alpha>", alphaIndex(rowIndex))
-                .replace("<ad. pasta>", parentName(fi))
-                .replace("<data>",      java.time.LocalDate.now()
+                .replace(I18N.get("renameTag.typ3.code"), parentName(fi))
+                .replace(I18N.get("renameTag.typ4.code"),      java.time.LocalDate.now()
                         .format(java.time.format.DateTimeFormatter
-                                .ofPattern("yyyyMMdd")))
+                                .ofPattern("yyyy_MM_dd")))
                 .replace("<ext>",       fi.getExtension().toLowerCase())
-                .replace("<nome orig>", stripExt(fi.getName()));
+                .replace(I18N.get("renameTag.typ6.code"), stripExt(fi.getName()));
         if (mode == RenameMode.FILES && !result.contains("."))
             result += ext;
         return result;

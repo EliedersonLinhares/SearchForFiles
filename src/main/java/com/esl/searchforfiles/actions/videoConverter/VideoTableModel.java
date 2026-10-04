@@ -1,5 +1,6 @@
 package com.esl.searchforfiles.actions.videoConverter;
 
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.model.FileInfo;
 
 import javax.swing.table.AbstractTableModel;
@@ -10,7 +11,7 @@ public class VideoTableModel extends AbstractTableModel {
 
     public enum Status { WAITING, PROCESSING, SUCCESS, ERROR, CANCELLED }
 
-    private static final String[] COLUMNS = { "Nome", "Tamanho", "Caminho", "Status", "" };
+    private static final String[] COLUMNS = {I18N.get("VideoTableModel.Collumns1"), I18N.get("VideoTableModel.Collumns2"), I18N.get("VideoTableModel.Collumns3"), "Status", "" };
     private static final int COL_WARNING = 4;
 
     private final List<FileInfo> items;
@@ -54,11 +55,11 @@ public class VideoTableModel extends AbstractTableModel {
 
     private String statusLabel(Status s) {
         return switch (s) {
-            case WAITING -> "Aguardando";
-            case PROCESSING -> "Convertendo...";
-            case SUCCESS -> "✓ Concluído";
-            case ERROR -> "✗ Erro";
-            case CANCELLED -> "Cancelado";
+            case WAITING -> I18N.get("VideoTableModel.statusLabel.WAITING");
+            case PROCESSING -> I18N.get("VideoTableModel.statusLabel.PROCESSING");
+            case SUCCESS -> I18N.get("VideoTableModel.statusLabel.SUCCESS");
+            case ERROR -> I18N.get("VideoTableModel.statusLabel.ERROR");
+            case CANCELLED -> I18N.get("VideoTableModel.statusLabel.CANCELLED");
         };
     }
 
@@ -78,10 +79,10 @@ public class VideoTableModel extends AbstractTableModel {
 
         StringBuilder sb = new StringBuilder("<html>");
         for (String err : v.errors()) {
-            sb.append("<b>Erro:</b> ").append(escapeHtml(err)).append("<br>");
+            sb.append("<b>"+ I18N.get("VideoTableModel.statusLabel.getWarningTooltip.sb.append1") + "</b> ").append(escapeHtml(err)).append("<br>");
         }
         for (String warn : v.warnings()) {
-            sb.append("<b>Aviso:</b> ").append(escapeHtml(warn)).append("<br>");
+            sb.append("<b>"+ I18N.get("VideoTableModel.statusLabel.getWarningTooltip.sb.append2") + "</b> ").append(escapeHtml(warn)).append("<br>");
         }
         sb.append("</html>");
         return sb.toString();

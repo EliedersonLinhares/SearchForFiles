@@ -109,28 +109,6 @@ public class FavoritesService {
     /**
      * Carrega favoritos do arquivo
      */
-//    private void loadFavorites() {
-//        File file = new File(FAVORITES_FILE);
-//        if (!file.exists()) {
-//            return;
-//        }
-//
-//        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-//            String line;
-//            while ((line = reader.readLine()) != null) {
-//                line = line.trim();
-//                if (!line.isEmpty()) {
-//                    File favFile = new File(line);
-//                    if (favFile.exists() && favFile.isDirectory()) {
-//                        favorites.add(line);
-//                    }
-//                }
-//            }
-//            System.out.println("✓ Carregados " + favorites.size() + " favoritos");
-//        } catch (IOException e) {
-//            System.err.println("Erro ao carregar favoritos: " + e.getMessage());
-//        }
-//    }
     private void loadFavorites() {
         Path favFile = favoriteDirectory.resolve(FAVORITES_FILE);
         if (!Files.exists(favFile)) return;
@@ -155,16 +133,6 @@ public class FavoritesService {
     /**
      * Salva favoritos no arquivo
      */
-//    private void saveFavorites() {
-//        try (BufferedWriter writer = new BufferedWriter(new FileWriter(FAVORITES_FILE))) {
-//            for (String favorite : favorites) {
-//                writer.write(favorite);
-//                writer.newLine();
-//            }
-//        } catch (IOException e) {
-//            System.err.println("Erro ao salvar favoritos: " + e.getMessage());
-//        }
-//    }
     private void saveFavorites() {
         Path favFile = favoriteDirectory.resolve(FAVORITES_FILE);
         try (BufferedWriter writer = Files.newBufferedWriter(favFile)) {
@@ -176,6 +144,7 @@ public class FavoritesService {
             System.err.println("Erro ao salvar favoritos: " + e.getMessage());
         }
     }
+
 
     /**
      * Adiciona listener para mudanças

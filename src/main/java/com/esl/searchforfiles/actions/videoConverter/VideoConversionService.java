@@ -2,6 +2,7 @@ package com.esl.searchforfiles.actions.videoConverter;
 
 import com.esl.searchforfiles.Video.FFmpegConverter;
 import com.esl.searchforfiles.actions.compressFile.ByteFormatter;
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.model.FileInfo;
 
 import java.io.File;
@@ -69,7 +70,7 @@ public class VideoConversionService {
 
             File output = buildOutputFile(source, destinationDir, profile);
 
-            publishFileProgress(callback, source.getName(), "Preparando...",
+            publishFileProgress(callback, source.getName(), I18N.get("videoConversionService.convert.publishFileProgress"),
                     0, processedFiles, totalFiles, start);
 
             FileConversionResult result = convertSingle(source, output, profile, callback,
@@ -91,16 +92,16 @@ public class VideoConversionService {
             ProgressCallback callback, int processedFiles, int totalFiles, long start) {
 
         if (!source.exists() || !source.isFile()) {
-            return FileConversionResult.error(source, output, "Arquivo de origem não encontrado.");
+            return FileConversionResult.error(source, output, I18N.get("videoConversionService.convertSingle.FileConversionResult.error1"));
         }
         if (sameFile(source, output)) {
             return FileConversionResult.error(source, output,
-                    "O arquivo de saída não pode ser igual ao de origem.");
+                    I18N.get("videoConversionService.convertSingle.FileConversionResult.error2"));
         }
         if (output.getParentFile() != null && !output.getParentFile().exists()) {
             if (!output.getParentFile().mkdirs()) {
                 return FileConversionResult.error(source, output,
-                        "Não foi possível criar a pasta de destino.");
+                        I18N.get("videoConversionService.convertSingle.FileConversionResult.error3"));
             }
         }
 
@@ -141,7 +142,7 @@ public class VideoConversionService {
                 long now = System.currentTimeMillis();
                 if (now - lastPublish >= PROGRESS_INTERVAL) {
                     double filePct = converter.getProgress(ctx);
-                    publishFileProgress(callback, source.getName(), "Convertendo",
+                    publishFileProgress(callback, source.getName(), I18N.get("videoConversionService.convertSingle.publishFileProgress"),
                             filePct, processedFiles, totalFiles, start);
                     lastPublish = now;
                 }
@@ -164,10 +165,10 @@ public class VideoConversionService {
 
             if (!output.exists() || output.length() <= 0) {
                 return FileConversionResult.error(source, output,
-                        "O arquivo de saída não foi criado corretamente.");
+                        I18N.get("videoConversionService.convertSingle.FileConversionResult.error4"));
             }
 
-            publishFileProgress(callback, source.getName(), "Concluído",
+            publishFileProgress(callback, source.getName(), I18N.get("videoConversionService.convertSingle.publishFileProgress2"),
                     1.0, processedFiles + 1, totalFiles, start);
 
             return FileConversionResult.success(source, output);
@@ -176,7 +177,7 @@ public class VideoConversionService {
             try { if (ctx != 0) converter.closeConverter(ctx); } catch (Exception ignored) {}
             deleteIncomplete(output);
             return FileConversionResult.error(source, output,
-                    t.getMessage() != null ? t.getMessage() : "Erro desconhecido durante a conversão.");
+                    t.getMessage() != null ? t.getMessage() : I18N.get("videoConversionService.convertSingle.FileConversionResult.error5"));
         } finally {
             currentCtx = 0;
             currentConverter = null;
@@ -358,7 +359,7 @@ public class VideoConversionService {
 
         if (usable > 0 && usable < required) {
             throw new IOException(String.format(
-                    "Espaço em disco insuficiente em %s.%nNecessário: aprox. %s%nDisponível: %s",
+                    I18N.get("videoConversionService.checkDiskSpace.IOException"),
                     destinationDir.getAbsolutePath(),
                     ByteFormatter.format(required),
                     ByteFormatter.format(usable)));

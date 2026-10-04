@@ -1,6 +1,7 @@
 package com.esl.searchforfiles.actions.videoConverter;
 
 import com.esl.searchforfiles.Video.FFmpegBridge;
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.model.FileInfo;
 
 import java.util.*;
@@ -104,7 +105,7 @@ public final class FormatCompatibility {
         Set<String> allowedVideo = CONTAINER_VIDEO_CODECS.get(container);
         if (allowedVideo != null && !allowedVideo.contains(profile.videoCodec())) {
             errors.add(String.format(
-                    "O codec de vídeo '%s' não é compatível com o container '.%s'.",
+                    I18N.get("formatCompatibility.validate.errors.add1"),
                     profile.videoCodec(), container));
         }
 
@@ -112,7 +113,7 @@ public final class FormatCompatibility {
         Set<String> allowedAudio = CONTAINER_AUDIO_CODECS.get(container);
         if (allowedAudio != null && !allowedAudio.contains(profile.audioCodec())) {
             errors.add(String.format(
-                    "O codec de áudio '%s' não é compatível com o container '.%s'.",
+                    I18N.get("formatCompatibility.validate.errors.add2"),
                     profile.audioCodec(), container));
         }
 
@@ -121,10 +122,9 @@ public final class FormatCompatibility {
             Integer maxChannels = AUDIO_CODEC_MAX_CHANNELS.get(profile.audioCodec());
             if (maxChannels != null && sourceChannels > maxChannels) {
                 warnings.add(String.format(
-                        "O áudio original tem %d canais, mas '%s' suporta no máximo %d. " +
-                                "O áudio será convertido (downmix) automaticamente para %s.",
+                        I18N.get("formatCompatibility.validate.warnings.add1"),
                         sourceChannels, profile.audioCodec(), maxChannels,
-                        maxChannels == 2 ? "estéreo" : maxChannels + " canais"));
+                        maxChannels == 2 ? "estéreo" : maxChannels + I18N.get("formatCompatibility.validate.sourceChannels")));
             }
         }
 
@@ -138,8 +138,7 @@ public final class FormatCompatibility {
             // validateWithProbe abaixo).
             if (recommendedMaxHeight != null && effectiveHeight > recommendedMaxHeight) {
                 warnings.add(String.format(
-                        "Resolução acima de %dp com o codec '%s' pode não reproduzir " +
-                                "corretamente em players/dispositivos mais antigos.",
+                        I18N.get("formatCompatibility.validate.warnings.add2"),
                         recommendedMaxHeight, profile.videoCodec()));
             }
         }
@@ -166,8 +165,7 @@ public final class FormatCompatibility {
         if (recommendedMaxHeight != null && effectiveHeight > recommendedMaxHeight) {
             List<String> warnings = new ArrayList<>(base.warnings());
             warnings.add(String.format(
-                    "Resolução de %dp acima de %dp com o codec '%s' pode não reproduzir " +
-                            "corretamente em players/dispositivos mais antigos.",
+                    I18N.get("formatCompatibility.validateWithProbe.warnings.add1"),
                     effectiveHeight, recommendedMaxHeight, profile.videoCodec()));
             return new ValidationResult(base.errors(), warnings);
         }

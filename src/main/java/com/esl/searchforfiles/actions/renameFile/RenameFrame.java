@@ -2,6 +2,7 @@ package com.esl.searchforfiles.actions.renameFile;
 
 
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.model.FileInfo;
 import com.esl.searchforfiles.ui.ResultsPanel;
 
@@ -22,7 +23,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.List;
 
-public class RenameFrame extends JFrame {
+public class RenameFrame extends JFrame implements I18N.LanguageChangeListener{
 
     private final RenameMode mode;
     private final List<FileInfo> items;
@@ -48,7 +49,7 @@ public class RenameFrame extends JFrame {
 
 
     public RenameFrame(Window owner, RenameMode mode, List<FileInfo> items, ResultsPanel resultsPanel) {
-        super(mode.label + " — " + items.size() + " item(s) selecionado(s)");
+        super(mode.label + " — " + items.size() + I18N.get("renameFrame.title"));
         this.mode = mode;
         this.items = items;
         this.resultsPanel = resultsPanel;
@@ -101,6 +102,7 @@ public class RenameFrame extends JFrame {
 //        resultsPanel.getFileExplorerSwing().getThemeManager().addThemeChangeListener(() ->
 //                SwingUtilities.invokeLater(this::refreshColors)
 //        );
+        I18N.addLanguageChangeListener(this);
     }
     private void refreshColors() {
 
@@ -149,7 +151,7 @@ public class RenameFrame extends JFrame {
         JPanel topArea = new JPanel(new BorderLayout(0, 2));
         topArea.setOpaque(false);
 
-        topArea.add(sectionLabel("Nome Base"), BorderLayout.NORTH);
+        topArea.add(sectionLabel(I18N.get("renameFrame.topArea.add.sectionLabel")), BorderLayout.NORTH);
         topArea.add(nameField, BorderLayout.CENTER);
 
         // Label tags imediatamente abaixo do campo (sem espaço extra)
@@ -157,7 +159,7 @@ public class RenameFrame extends JFrame {
         tagHeader.setOpaque(false);
         tagHeader.setBorder(BorderFactory.createEmptyBorder(4, 0, 2, 0));
 
-        tagHeader.add(sectionLabel("Tags — clique para inserir no cursor"),
+        tagHeader.add(sectionLabel(I18N.get("renameFrame.tagHeader.add.sectionLabel")),
                 BorderLayout.CENTER);
 
         // JList de tags
@@ -197,11 +199,10 @@ public class RenameFrame extends JFrame {
         btnRow.setOpaque(false);
         btnRow.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
 
-       // JButton renameBtn = makeBtn("Renomear");
-        JButton renameBtn  = UIConfig.makeHighlightedMediumBtn("✅ Renomear", "Renomear Arquivos/Pastas",135,35);
+        JButton renameBtn  = UIConfig.makeHighlightedMediumBtn(I18N.get("renameFrame.renameBtn"), I18N.get("renameFrame.renameBtn.tooltiptext"),135,35);
         renameBtn.addActionListener(e -> onRename());
 
-        JButton closeBtn = makeBtn("Fechar");
+        JButton closeBtn = makeBtn(I18N.get("renameFrame.closeBtn"));
         closeBtn.addActionListener(e -> dispose());
 
         btnRow.add(renameBtn);
@@ -320,8 +321,8 @@ public class RenameFrame extends JFrame {
     private void onRename() {
         if (nameField.getText().isBlank()) {
             JOptionPane.showMessageDialog(this,
-                    "Digite um nome base antes de renomear.",
-                    "Aviso", JOptionPane.WARNING_MESSAGE);
+                    I18N.get("renameFrame.onRename.nameField.isBlank.showMessageDialog"),
+                    I18N.get("renameFrame.onRename.nameField.isBlank.showMessageDialog.title"), JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -335,15 +336,14 @@ public class RenameFrame extends JFrame {
         long blanks = previews.stream().filter(String::isBlank).count();
         if (blanks > 0) {
             JOptionPane.showMessageDialog(this,
-                    blanks + " item(s) resultariam em nome vazio. Revise o padrão.",
-                    "Aviso", JOptionPane.WARNING_MESSAGE);
+                    blanks + I18N.get("renameFrame.onRename.nameField.blanks.showMessageDialog"),
+                    I18N.get("renameFrame.onRename.nameField.isBlank.showMessageDialog.title"), JOptionPane.WARNING_MESSAGE);
             return;
         }
 
         int opt = JOptionPane.showConfirmDialog(this,
-                "Renomear " + items.size() + " item(s)?\n\n"
-                        + "Esta ação não pode ser desfeita.",
-                "Confirmar renomeação",
+                I18N.get("renameFrame.opt.showConfirmDialog1") + items.size() + " " + I18N.get("renameFrame.opt.showConfirmDialog2"),
+                I18N.get("renameFrame.opt.showConfirmDialog.title"),
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE);
         if (opt != JOptionPane.YES_OPTION) return;
@@ -404,8 +404,8 @@ public class RenameFrame extends JFrame {
                 long success = rowResults.values().stream().filter(v -> v).count();
                 long failed  = rowResults.values().stream().filter(v -> !v).count();
 
-                String msg = "✅ " + success + " renomeado(s)";
-                if (failed > 0) msg += "\n⚠️ " + failed + " com erro — veja as linhas em vermelho.";
+                String msg = "✅ " + success + I18N.get("renameFrame.executeRename.onDone.msg");
+                if (failed > 0) msg += "\n⚠️ " + failed + I18N.get("renameFrame.executeRename.onDone.failed.msg");
                 JOptionPane.showMessageDialog(RenameFrame.this, msg,
                         "Resultado", JOptionPane.INFORMATION_MESSAGE);
                 renamedActionPerformed = true;
@@ -466,14 +466,14 @@ public class RenameFrame extends JFrame {
 // Retorna: 0=sobrescrever, 1=pular, 2=cancelar tudo.
 // ═══════════════════════════════════════════════════════════════════
     private int showConflictDialog(String originalName, String newName) {
-        String msg = "O arquivo \"" + newName + "\" já existe.\n\n"
-                + "Origem:  " + originalName + "\n"
-                + "Destino: " + newName + "\n\n"
-                + "O que deseja fazer?";
+        String msg = I18N.get("renameFrame.showConflictDialog.msg1") + newName + I18N.get("renameFrame.showConflictDialog.msg2")
+                + I18N.get("renameFrame.showConflictDialog.msg3") + originalName + "\n"
+                + I18N.get("renameFrame.showConflictDialog.msg4") + newName + "\n\n"
+                + I18N.get("renameFrame.showConflictDialog.msg5");
 
-        String[] options = {"Sobrescrever", "Pular este", "Cancelar restantes"};
+        String[] options = {I18N.get("renameFrame.options1"), I18N.get("renameFrame.options2"), I18N.get("renameFrame.options3")};
         int choice = JOptionPane.showOptionDialog(
-                RenameFrame.this, msg, "Conflito de nome",
+                RenameFrame.this, msg, I18N.get("renameFrame.showConflictDialog.showOptionDialog.title"),
                 JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
                 null, options, options[1]); // padrão = "Pular este"
 
@@ -499,6 +499,11 @@ public class RenameFrame extends JFrame {
         btn.setFocusPainted(false);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;
+    }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
     }
 
     // ── Cell renderers internos ────────────────────────────────────

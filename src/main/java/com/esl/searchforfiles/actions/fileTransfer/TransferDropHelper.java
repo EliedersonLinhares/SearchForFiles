@@ -1,6 +1,8 @@
 package com.esl.searchforfiles.actions.fileTransfer;
 
 
+import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.ui.FileExplorerSwing;
 import com.esl.searchforfiles.ui.SearchController;
 
@@ -58,26 +60,29 @@ public class TransferDropHelper {
         JPopupMenu menu = new JPopupMenu();
 
         JLabel header = new JLabel("  " + filtered.size() + " item(s) → " + destination.getName());
-        header.setFont(header.getFont().deriveFont(Font.BOLD, 12f));
+        header.setFont(UIConfig.FONT_DEFAULT);
         header.setForeground(new Color(33, 150, 243));
         header.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
         menu.add(header);
         menu.addSeparator();
 
-        JMenuItem moveItem = new JMenuItem("✂️  Mover para cá");
+        JMenuItem moveItem = new JMenuItem(I18N.get("transferDropHelper.moveItem"));
+        moveItem.setFont(UIConfig.FONT_DEFAULT);
         moveItem.addActionListener(e ->
                 runTransfer(TransferMode.MOVE, filtered, destination, transferService, owner, onDone));
         menu.add(moveItem);
 
-        JMenuItem copyItem = new JMenuItem("📋  Copiar para cá");
+        JMenuItem copyItem = new JMenuItem(I18N.get("transferDropHelper.copyItem"));
+        copyItem.setFont(UIConfig.FONT_DEFAULT);
         copyItem.addActionListener(e ->
                 runTransfer(TransferMode.COPY, filtered, destination, transferService, owner, onDone));
         menu.add(copyItem);
 
         menu.addSeparator();
 
-        JMenuItem cancelItem = new JMenuItem("✕  Cancelar");
-        cancelItem.setForeground(Color.GRAY);
+        JMenuItem cancelItem = new JMenuItem(I18N.get("transferDropHelper.cancelItem"));
+        cancelItem.setFont(UIConfig.FONT_DEFAULT);
+        cancelItem.setForeground(Color.RED);
         cancelItem.addActionListener(e -> menu.setVisible(false));
         menu.add(cancelItem);
 
@@ -130,10 +135,10 @@ public class TransferDropHelper {
 
                 if (transferService != null) transferService.clearSelection();
 
-                String msg = "✅ " + success + " item(s) " +
-                        (mode == TransferMode.MOVE ? "movido(s)" : "copiado(s)") +
-                        (failed > 0 ? "\n⚠️ " + failed + " com erro" : "");
-                JOptionPane.showMessageDialog(owner, msg);
+//                String msg = "✅ " + success + " item(s) " +
+//                        (mode == TransferMode.MOVE ? I18N.get("transferDropHelper.msg.p1") : I18N.get("transferDropHelper.msg.p2")) +
+//                        (failed > 0 ? "\n⚠️ " + failed + I18N.get("transferDropHelper.msg.p3") : "");
+//                JOptionPane.showMessageDialog(owner, msg);
 
                 if (onDone != null) SwingUtilities.invokeLater(onDone);
             }
@@ -142,7 +147,7 @@ public class TransferDropHelper {
             public void onError(String message) {
                 progress.dispose();
                 JOptionPane.showMessageDialog(owner,
-                        "Erro: " + message, "Erro", JOptionPane.ERROR_MESSAGE);
+                        I18N.get("transferDropHelper.error.showMessageDialog") + message, I18N.get("transferDropHelper.error.showMessageDialog.title"), JOptionPane.ERROR_MESSAGE);
             }
         });
     }

@@ -51,6 +51,7 @@ public class IconService {
 
 
         EXTENSION_ICONS.put("m3u", "/icons/types/audio.png");
+        EXTENSION_ICONS.put("favorite_folder", "/icons/types/folder/folderFav.png");
         // Adicione quantas extensões quiser aqui
     }
 
@@ -65,6 +66,7 @@ public class IconService {
     static {
         // Registre aqui seus ícones padrão que não dependem de extensão
         NAMED_ICONS.put("file_not_found", "/icons/ext/unknown2.png");
+
     }
 
 

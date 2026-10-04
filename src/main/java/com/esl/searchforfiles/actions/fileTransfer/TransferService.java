@@ -181,7 +181,7 @@ public class TransferService {
 
         int n = 1;
         do {
-            dest = new File(destDir, base + "_cópia" + (n > 1 ? n : "") + ext);
+            dest = new File(destDir, base + "_copy" + (n > 1 ? n : "") + ext);
             n++;
         } while (dest.exists());
         return dest;

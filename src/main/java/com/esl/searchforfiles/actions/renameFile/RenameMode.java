@@ -5,8 +5,8 @@ import com.esl.searchforfiles.localization.I18N;
 
 
 public enum RenameMode {
-    FILES("Renomear arquivos",  "🗒  Modo renomear arquivos",  "resultsPanel.buildRenameToolBar.title.file"),
-    FOLDERS("Renomear pastas", "📁  Modo renomear pastas", "resultsPanel.buildRenameToolBar.title.folder");
+    FILES("",  "🗒  Modo renomear arquivos",  "resultsPanel.buildRenameToolBar.title.file"),
+    FOLDERS("", "📁  Modo renomear pastas", "resultsPanel.buildRenameToolBar.title.folder");
 
     public final String label;
     public final String toolbarLabel;

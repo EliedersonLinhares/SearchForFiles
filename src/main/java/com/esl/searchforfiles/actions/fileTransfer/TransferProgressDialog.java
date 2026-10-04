@@ -1,10 +1,13 @@
 package com.esl.searchforfiles.actions.fileTransfer;
 
 
+import com.esl.searchforfiles.localization.I18N;
+
 import javax.swing.*;
 import java.awt.*;
+import java.util.Locale;
 
-public class TransferProgressDialog extends JDialog {
+public class TransferProgressDialog extends JDialog implements I18N.LanguageChangeListener{
 
     private final JProgressBar progressBar;
     private final JLabel fileLabel;
@@ -34,6 +37,7 @@ public class TransferProgressDialog extends JDialog {
 
         pack();
         setLocationRelativeTo(owner);
+        I18N.addLanguageChangeListener(this);
     }
 
     public void update(int done, int total, String fileName) {
@@ -46,9 +50,14 @@ public class TransferProgressDialog extends JDialog {
 
     private static String modeTitle(TransferMode m) {
         return switch (m) {
-            case COPY   -> "Copiando arquivos…";
-            case MOVE   -> "Movendo arquivos…";
-            case DELETE -> "Apagando arquivos…";
+            case COPY   -> I18N.get("transferProgressDialog.COPY");
+            case MOVE   -> I18N.get("transferProgressDialog.MOVE");
+            case DELETE -> I18N.get("transferProgressDialog.DELETE");
         };
+    }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
     }
 }

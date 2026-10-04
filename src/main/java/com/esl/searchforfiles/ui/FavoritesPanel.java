@@ -137,8 +137,6 @@ public class FavoritesPanel extends JPanel implements I18N.LanguageChangeListene
 
         // Painel inferior com botão limpar
         JPanel bottomPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 5));
-//        JButton clearButton = new JButton("Limpar Todos");
-//        clearButton.setFont(UIConfig.FONT_DEFAULT);
          clearButton = makeHighlightedMediumBtn(I18N.get("favoritesPanel.clearButton"),
                 I18N.get("favoritesPanel.clearButton.tooltiptext"), 145,40);
         clearButton.addActionListener(e -> clearAllFavorites());
@@ -157,22 +155,6 @@ public class FavoritesPanel extends JPanel implements I18N.LanguageChangeListene
         I18N.addLanguageChangeListener(this);
     }
 
-    private JButton makeTextBtn(String text, String toolTipText, String borderColor, String borderHoverColor) {
-        Map<String, Object> estiloBotao = Map.of(
-                "borderWidth", 2,
-                "borderColor",UIManager.getColor(borderColor), // Cor normal
-                "hoverBorderColor", UIManager.getColor(borderHoverColor), // Cor ao passar o mouse
-                "focusedBorderColor", UIManager.getColor("Slider.trackColor") // Cor se focado (opcional)
-        );
-        JButton btn = new JButton(text);
-        btn.setFont(UIConfig.FONT_DEFAULT_BOLD);
-        btn.putClientProperty(FlatClientProperties.STYLE, estiloBotao);
-        btn.setToolTipText(toolTipText);
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return btn;
-    }
-
-
     /**
      * Atualiza lista de favoritos
      */
@@ -181,7 +163,7 @@ public class FavoritesPanel extends JPanel implements I18N.LanguageChangeListene
         List<String> favorites = favoritesService.getFavorites();
 
         if (favorites.isEmpty()) {
-            listModel.addElement("(Nenhum favorito)");
+            listModel.addElement("(Empty)");
             favoritesList.setEnabled(false);
         } else {
             for (String favorite : favorites) {
@@ -201,7 +183,7 @@ public class FavoritesPanel extends JPanel implements I18N.LanguageChangeListene
         defaultFolderItem = new JMenuItem(I18N.get("favoritesPanel.defaultFolderItem"));
         defaultFolderItem.addActionListener(e -> {
             String selected = favoritesList.getSelectedValue();
-            if (selected != null && !selected.equals("(Nenhum favorito)")) {
+            if (selected != null && !selected.equals("(Empty)")) {
                 fileExplorerSwing.getConfigManager().saveDefaulFolder(selected);
                 System.out.println("Diretorio padrão salvo: " + selected);
             }
@@ -210,13 +192,13 @@ public class FavoritesPanel extends JPanel implements I18N.LanguageChangeListene
         openItem = new JMenuItem(I18N.get("favoritesPanel.openItem"));
         openItem.addActionListener(e -> {
             String selected = favoritesList.getSelectedValue();
-            if (selected != null && !selected.equals("(Nenhum favorito)")) {
+            if (selected != null && !selected.equals("(Empty)")) {
                 try {
                     Desktop.getDesktop().open(new File(selected));
                 } catch (Exception ex) {
                     JOptionPane.showMessageDialog(this,
-                            "Erro ao abrir: " + ex.getMessage(),
-                            "Erro", JOptionPane.ERROR_MESSAGE);
+                            I18N.get("favoritesPanel.openItem.showMessageDialog") + ex.getMessage(),
+                            I18N.get("favoritesPanel.openItem.showMessageDialog.title"), JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
@@ -224,7 +206,7 @@ public class FavoritesPanel extends JPanel implements I18N.LanguageChangeListene
         removeItem = new JMenuItem(I18N.get("favoritesPanel.removeItem"));
         removeItem.addActionListener(e -> {
             String selected = favoritesList.getSelectedValue();
-            if (selected != null && !selected.equals("(Nenhum favorito)")) {
+            if (selected != null && !selected.equals("(Empty)")) {
                 int confirm = JOptionPane.showConfirmDialog(this,
                          I18N.get("favoritesPanel.removeItem.showMessageDialog") + "\n\n" + selected,
                         I18N.get("favoritesPanel.removeItem.showMessageDialog.title"),
@@ -357,7 +339,7 @@ public class FavoritesPanel extends JPanel implements I18N.LanguageChangeListene
                     String selectedFav = favoritesList.getSelectedValue();
                     favoritesList.clearSelection();
 
-                    if (selectedFav == null || selectedFav.equals("(Nenhum favorito)")) {
+                    if (selectedFav == null || selectedFav.equals("(Empty)")) {
                         JOptionPane.showMessageDialog(FavoritesPanel.this,
                                 I18N.get("favoritesPanel.drop.showMessageDialog"),
                                 I18N.get("favoritesPanel.drop.showMessageDialog.title"), JOptionPane.INFORMATION_MESSAGE);
@@ -417,7 +399,7 @@ public class FavoritesPanel extends JPanel implements I18N.LanguageChangeListene
 
             String path = (String) value;
 
-            if (path.equals("(Nenhum favorito)")) {
+            if (path.equals("(Empty)")) {
                 setIcon(null);
                 setForeground(Color.GRAY);
                 setFont(getFont().deriveFont(Font.ITALIC));
@@ -430,7 +412,9 @@ public class FavoritesPanel extends JPanel implements I18N.LanguageChangeListene
                 if(exclusion.stream().anyMatch( e -> e.equalsIgnoreCase(file.getName()))){
                     setIcon(fsv.getSystemIcon(file,32,32));
                 }else {
-                    setIcon(IconService.getIcon(file, "", FileType.FOLDER, 32));
+                    //setIcon(IconService.getIcon(file, "", FileType.FOLDER, 32));
+
+                    setIcon(IconService.getIcon(file, "favorite_folder", FileType.FOLDER, 32));
                 }
 
                 // Mostra apenas o nome da pasta
@@ -445,6 +429,7 @@ public class FavoritesPanel extends JPanel implements I18N.LanguageChangeListene
             return this;
         }
     }
+
 
     public JList<String> getFavoritesList() {
         return favoritesList;
@@ -463,9 +448,6 @@ public class FavoritesPanel extends JPanel implements I18N.LanguageChangeListene
         if (defaultFolderItem != null) {
             defaultFolderItem.setText(I18N.get("favoritesPanel.defaultFolderItem"));
         }
-//        if (selected != null) {
-//            selected = (I18N.get("folderTreePanel.defaultFolderItem"));
-//        }
         if (clearButton != null) {
             clearButton.setText(I18N.get("favoritesPanel.clearButton"));
         }

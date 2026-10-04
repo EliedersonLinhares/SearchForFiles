@@ -2,6 +2,7 @@ package com.esl.searchforfiles.actions.fileTransfer;
 
 
 import com.esl.searchforfiles.configuration.UIConfig;
+import com.esl.searchforfiles.localization.I18N;
 import com.esl.searchforfiles.model.FileType;
 import com.esl.searchforfiles.service.IconService;
 import com.formdev.flatlaf.FlatClientProperties;
@@ -12,10 +13,11 @@ import javax.swing.tree.*;
 import java.awt.*;
 import java.io.File;
 import java.util.Comparator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 
-public class DestinationChooserDialog extends JDialog {
+public class DestinationChooserDialog extends JDialog implements I18N.LanguageChangeListener {
 
     private File selectedDestination;
     private final Consumer<File> onConfirm;
@@ -33,13 +35,14 @@ public class DestinationChooserDialog extends JDialog {
         setSize(600, 520);
         setLocationRelativeTo(owner);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        I18N.addLanguageChangeListener(this);
     }
 
     private static String buildTitle(TransferMode mode, int count) {
         return switch (mode) {
-            case COPY -> "Copiar " + count + " item(s) para…";
-            case MOVE -> "Mover "  + count + " item(s) para…";
-            default   -> "Destino";
+            case COPY -> I18N.get("destinationChooserDialog.buildTitle.COPY") + count + I18N.get("destinationChooserDialog.buildTitle.message");
+            case MOVE -> I18N.get("destinationChooserDialog.buildTitle.MOVE")  + count + I18N.get("destinationChooserDialog.buildTitle.message");
+            default   -> I18N.get("destinationChooserDialog.buildTitle.default");
         };
     }
 
@@ -61,25 +64,27 @@ public class DestinationChooserDialog extends JDialog {
         // ── Rodapé ─────────────────────────────────────────────────
         JPanel south = new JPanel(new BorderLayout(6, 6));
 
-        selectedLabel = new JLabel("Nenhuma pasta selecionada");
-        selectedLabel.setFont(selectedLabel.getFont().deriveFont(Font.ITALIC));
+        selectedLabel = new JLabel(I18N.get("destinationChooserDialog.selectedLabel"));
+        selectedLabel.setFont(UIConfig.FONT_DEFAULT);
         selectedLabel.setForeground(Color.GRAY);
         south.add(selectedLabel, BorderLayout.CENTER);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
 
         // Botão "Nova pasta"
-        JButton newFolderBtn = new JButton("📁 Nova pasta");
+        JButton newFolderBtn = new JButton(I18N.get("destinationChooserDialog.newFolderBtn"));
+        newFolderBtn.setFont(UIConfig.FONT_DEFAULT);
         newFolderBtn.addActionListener(e -> createNewFolder());
         buttons.add(newFolderBtn);
 
-        JButton cancelBtn = new JButton("Cancelar");
+        JButton cancelBtn = new JButton(I18N.get("destinationChooserDialog.cancelBtn"));
+        cancelBtn.setFont(UIConfig.FONT_DEFAULT);
         cancelBtn.addActionListener(e -> dispose());
         buttons.add(cancelBtn);
 
-        String confirmLabel = mode == TransferMode.COPY ? "Copiar aqui" : "Mover aqui";
+        String confirmLabel = mode == TransferMode.COPY ? I18N.get("destinationChooserDialog.confirmLabel.mode1") : I18N.get("destinationChooserDialog.confirmLabel.mode2");
         JButton confirmBtn = new JButton(confirmLabel);
-        confirmBtn.setFont(confirmBtn.getFont().deriveFont(Font.BOLD));
+        confirmBtn.setFont(UIConfig.FONT_DEFAULT);
         confirmBtn.setEnabled(false);
         confirmBtn.addActionListener(e -> {
             if (selectedDestination != null) {
@@ -110,12 +115,12 @@ public class DestinationChooserDialog extends JDialog {
     // ── Árvore de diretórios ────────────────────────────────────────
 
     private JTree buildDirectoryTree() {
-        DefaultMutableTreeNode root = new DefaultMutableTreeNode("Este computador");
+        DefaultMutableTreeNode root = new DefaultMutableTreeNode(I18N.get("destinationChooserDialog.DefaultMutableTreeNode"));
 
         File[] roots = File.listRoots();
         for (File r : roots) {
             DefaultMutableTreeNode driveNode = new DefaultMutableTreeNode(r);
-            driveNode.add(new DefaultMutableTreeNode("carregando...")); // lazy
+            driveNode.add(new DefaultMutableTreeNode(I18N.get("destinationChooserDialog.DefaultMutableTreeNode.loading"))); // lazy
             root.add(driveNode);
         }
 
@@ -145,7 +150,7 @@ public class DestinationChooserDialog extends JDialog {
         // Só carrega se tem o placeholder "carregando..."
         if (node.getChildCount() == 1) {
             DefaultMutableTreeNode first = (DefaultMutableTreeNode) node.getChildAt(0);
-            if (!"carregando...".equals(first.getUserObject())) return;
+            if (!I18N.get("destinationChooserDialog.DefaultMutableTreeNode.loading").equals(first.getUserObject())) return;
         } else {
             return; // já carregado
         }
@@ -165,7 +170,7 @@ public class DestinationChooserDialog extends JDialog {
                 // Adiciona placeholder para que o nó seja expansível
                 File[] grandchildren = child.listFiles(f -> f.isDirectory() && !f.isHidden());
                 if (grandchildren != null && grandchildren.length > 0) {
-                    childNode.add(new DefaultMutableTreeNode("carregando..."));
+                    childNode.add(new DefaultMutableTreeNode(I18N.get("destinationChooserDialog.DefaultMutableTreeNode.loading")));
                 }
                 node.add(childNode);
             }
@@ -177,23 +182,28 @@ public class DestinationChooserDialog extends JDialog {
     private void createNewFolder() {
         if (selectedDestination == null) {
             JOptionPane.showMessageDialog(this,
-                    "Selecione uma pasta pai antes de criar uma nova pasta.",
-                    "Aviso", JOptionPane.WARNING_MESSAGE);
+                    I18N.get("destinationChooserDialog.createNewFolder.showMessageDialog"),
+                    I18N.get("destinationChooserDialog.createNewFolder.showMessageDialog.title"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         String name = JOptionPane.showInputDialog(this,
-                "Nome da nova pasta:", "Nova pasta");
+                I18N.get("destinationChooserDialog.createNewFolder.name.showInputDialog"), I18N.get("destinationChooserDialog.createNewFolder.name.showInputDialog.secondValue"));
         if (name == null || name.isBlank()) return;
 
         File newDir = new File(selectedDestination, name.trim());
         if (newDir.mkdirs()) {
             JOptionPane.showMessageDialog(this,
-                    "Pasta criada: " + newDir.getAbsolutePath());
+                    I18N.get("destinationChooserDialog.newDir.showMessageDialog") + newDir.getAbsolutePath());
         } else {
             JOptionPane.showMessageDialog(this,
-                    "Não foi possível criar a pasta.", "Erro",
+                    I18N.get("destinationChooserDialog.newDir.error.showMessageDialog"), I18N.get("destinationChooserDialog.newDir.error.showMessageDialog.title"),
                     JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    @Override
+    public void onLanguageChanged(Locale newLocale) {
+
     }
 
     // ── Cell renderer com ícone do sistema ────────────────────────────

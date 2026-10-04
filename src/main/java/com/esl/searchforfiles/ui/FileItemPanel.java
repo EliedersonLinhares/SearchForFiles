@@ -106,6 +106,9 @@ public class FileItemPanel extends JPanel {
         if (file == null) {
             throw new IllegalArgumentException("File não pode ser null!");
         }
+        resultsPanel.getFileExplorerSwing().getFavoritesService().addListener(() ->
+                SwingUtilities.invokeLater(this::refreshFavoriteIcon));
+
         // Resolve atalho automaticamente
         if (SimpleLinkResolver.isShortcut(file)) {
             File target = SimpleLinkResolver.resolveShortcut(file);
@@ -225,6 +228,35 @@ public class FileItemPanel extends JPanel {
 
     public static boolean isShowExtensionFileOverlay() {
         return showExtensionFileOverlay;
+    }
+
+    /**
+     * Recria o ícone deste item quando o estado de favorito muda,
+     * refletindo a troca entre pasta normal e pasta favorita.
+     */
+    public void refreshFavoriteIcon() {
+        if (!displayFile.isDirectory()) return; // só pastas podem ser favoritas
+
+        SwingUtilities.invokeLater(() -> {
+            JComponent newIcon = createIconLabel(); // já relê o estado atual de isFavorite()
+
+            int idx = -1;
+            for (int i = 0; i < getComponentCount(); i++) {
+                if (getComponent(i) == iconSlot) {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx < 0) return;
+
+            remove(iconSlot);
+            add(newIcon, idx);
+            newIcon.setAlignmentX(Component.CENTER_ALIGNMENT);
+            iconSlot = newIcon;
+
+            revalidate();
+            repaint();
+        });
     }
 
     public static void setShowExtensionFileOverlay(boolean showExtensionFileOverlay) {
@@ -519,6 +551,14 @@ public class FileItemPanel extends JPanel {
         } else {
             ext = fileInfo.getExtension();
             fileType = fileInfo.getFileType();
+        }
+        // NOVO: checagem de favorito centralizada, cobre atalho-para-pasta e pasta normal
+        if (fileToDisplay.isDirectory()) {
+            boolean isFavorite = resultsPanel.getFileExplorerSwing().getFavoritesService()
+                    .isFavorite(fileToDisplay.getAbsolutePath());
+            if (isFavorite) {
+                ext = "favorite_folder";
+            }
         }
 
         // ── Ícone principal (do destino) ──────────────────────────────
